@@ -15,13 +15,16 @@ class OverviewController extends Controller
     {
         $user = User::with('roles.permissions')->findOrFail($id);
         $isSelf = $user->id === $request->user()->id;
-        abort_unless($isSelf || $request->user()->can('user-edit'), 403);
+        abort_unless($isSelf || $request->user()->can('user-list') || $request->user()->can('user-edit'), 403);
 
-        $roles = Role::whereNotIn('name', User::CUSTOMER_ROLES)->orderBy('name')->get();
+        $roles = Role::whereNotIn('name', User::CUSTOMER_ROLES)
+            ->when(!$request->user()->isSuperAdmin(), fn ($q) => $q->where('name', '!=', 'Super Admin'))
+            ->orderBy('name')->get();
+        $canManage = !$isSelf && $request->user()->can('user-edit') && (!$user->isSuperAdmin() || $request->user()->isSuperAdmin());
         $activity = class_exists(OrderStatusHistory::class)
             ? OrderStatusHistory::with('order:id,order_number')->where('user_id', $user->id)->latest()->take(10)->get()
             : collect();
 
-        return view('users.overview', compact('user', 'isSelf', 'roles', 'activity'));
+        return view('users.overview', compact('user', 'isSelf', 'roles', 'activity', 'canManage'));
     }
 }

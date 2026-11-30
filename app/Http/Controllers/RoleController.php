@@ -73,6 +73,9 @@ class RoleController extends Controller
             'permission'   => 'nullable|array',
             'permission.*' => 'exists:permissions,id',
         ]);
+        if ($role->name === 'Super Admin' && !$request->user()->isSuperAdmin()) {
+            return back()->with('error', 'Only a Super Admin can change the Super Admin role.');
+        }
         if ($role->name === 'Super Admin' && $data['name'] !== 'Super Admin') {
             return back()->with('error', 'The Super Admin role cannot be renamed.');
         }
@@ -104,6 +107,9 @@ class RoleController extends Controller
     {
         $data = $request->validate(['user_id' => 'required|exists:users,id', 'role_id' => 'required|exists:roles,id']);
         $role = Role::findOrFail($data['role_id']);
+        if ($role->name === 'Super Admin' && !$request->user()->isSuperAdmin()) {
+            return back()->with('error', 'Only a Super Admin can give someone the Super Admin role.');
+        }
         User::findOrFail($data['user_id'])->assignRole($role->name);
         return back()->with('success', 'User added to ' . $role->name . '.');
     }
@@ -112,6 +118,9 @@ class RoleController extends Controller
     {
         $user = User::findOrFail($userid);
         $role = Role::findOrFail($roleid);
+        if ($role->name === 'Super Admin' && !$request->user()->isSuperAdmin()) {
+            return response()->json(['success' => false, 'message' => 'Only a Super Admin can change Super Admin membership.'], 403);
+        }
         if ($user->id === $request->user()->id && $role->name === 'Super Admin') {
             return response()->json(['success' => false, 'message' => 'You cannot remove your own Super Admin role.'], 422);
         }

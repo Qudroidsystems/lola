@@ -16,7 +16,7 @@
                             <h5 class="mb-1">{{ $r->name }}</h5>
                             <div class="small text-muted">{{ $r->users_count }} {{ \Illuminate\Support\Str::plural('user', $r->users_count) }} · {{ $r->name === 'Super Admin' ? 'all' : $r->permissions_count }} permissions</div>
                         </div>
-                        <span class="avatar-sm"><span class="avatar-title rounded-3 bg-{{ $r->badge ?: 'primary' }}-subtle text-{{ $r->badge ?: 'primary' }} fs-4"><i class="ri-shield-user-line"></i></span></span>
+                        <span class="avatar-sm"><span class="avatar-title rounded-3 bg-{{ role_color($r->badge) }}-subtle text-{{ role_color($r->badge) }} fs-4"><i class="ri-shield-user-line"></i></span></span>
                     </div>
                     <div class="d-flex gap-2 mt-3">
                         <a href="{{ route('roles.show', $r->id) }}" class="action-btn btn-open"><i class="ri-settings-3-line"></i> Manage</a>

@@ -66,28 +66,37 @@
                     </li>
 
                     <li class="menu-title"><span>Sales</span></li>
+@if($authUser->can('order-list') || $authUser->can('order-edit'))
                     <li class="nav-item">
                         <a class="nav-link menu-link {{ $is('orders.*') ? 'active' : '' }}" href="{{ route('orders.index') }}">
                             <i class="ri-shopping-bag-3-line"></i> <span>Orders</span>
                             @if($navPending)<span class="badge rounded-pill bg-danger ms-auto">{{ $navPending }}</span>@endif
                         </a>
                     </li>
+                    @endif
+@if($authUser->can('transaction-list'))
                     <li class="nav-item">
                         <a class="nav-link menu-link {{ $is('transactions.*') ? 'active' : '' }}" href="{{ route('transactions.index') }}">
                             <i class="ri-bank-card-line"></i> <span>Transactions</span>
                         </a>
                     </li>
+                    @endif
+@if($authUser->can('pos-use'))
                     <li class="nav-item">
                         <a class="nav-link menu-link {{ $is('pos.*') ? 'active' : '' }}" href="{{ route('pos.index') }}">
                             <i class="ri-store-3-line"></i> <span>Point of sale</span>
                         </a>
                     </li>
+                    @endif
+@if($authUser->can('sales-report'))
                     <li class="nav-item">
                         <a class="nav-link menu-link {{ $is('sales.*') ? 'active' : '' }}" href="{{ route('sales.index') }}">
                             <i class="ri-line-chart-line"></i> <span>Sales report</span>
                         </a>
                     </li>
+                    @endif
 
+@if($authUser->can('product-list') || $authUser->can('product-create') || $authUser->can('catalogue-manage') || $authUser->can('stock-adjust'))
                     <li class="menu-title"><span>Catalogue</span></li>
                     @php $catOpen = $is('product.*', 'stocks.*', 'category.*', 'brand.*', 'tag.*', 'unit.*', 'variant.*', 'store.*'); @endphp
                     <li class="nav-item">
@@ -96,26 +105,30 @@
                         </a>
                         <div class="collapse menu-dropdown {{ $catOpen ? 'show' : '' }}" id="sidebarCatalogue">
                             <ul class="nav nav-sm flex-column">
-                                <li class="nav-item"><a href="{{ route('product.index') }}" class="nav-link {{ $is('product.index', 'product.edit', 'product.show') && !request('stock') ? 'active' : '' }}">All products</a></li>
-                                <li class="nav-item"><a href="{{ route('product.create') }}" class="nav-link {{ $is('product.create') ? 'active' : '' }}">Add product</a></li>
+                                @if($authUser->can('product-list') || $authUser->can('product-edit'))<li class="nav-item"><a href="{{ route('product.index') }}" class="nav-link {{ $is('product.index', 'product.edit', 'product.show') && !request('stock') ? 'active' : '' }}">All products</a></li>@endif
+                                @can('product-create')<li class="nav-item"><a href="{{ route('product.create') }}" class="nav-link {{ $is('product.create') ? 'active' : '' }}">Add product</a></li>@endcan
                                 <li class="nav-item"><a href="{{ route('product.index', ['stock' => 'low']) }}" class="nav-link {{ request('stock') === 'low' ? 'active' : '' }}">Low stock @if($navLowStock)<span class="badge bg-warning-subtle text-warning ms-1">{{ $navLowStock }}</span>@endif</a></li>
                                 <li class="nav-item"><a href="{{ route('stocks.index') }}" class="nav-link {{ $is('stocks.*') ? 'active' : '' }}">Stock movements</a></li>
-                                <li class="nav-item"><a href="{{ route('category.index') }}" class="nav-link {{ $is('category.*') ? 'active' : '' }}">Categories</a></li>
-                                <li class="nav-item"><a href="{{ route('brand.index') }}" class="nav-link {{ $is('brand.*') ? 'active' : '' }}">Brands</a></li>
-                                <li class="nav-item"><a href="{{ route('tag.index') }}" class="nav-link {{ $is('tag.*') ? 'active' : '' }}">Tags</a></li>
-                                <li class="nav-item"><a href="{{ route('variant.index') }}" class="nav-link {{ $is('variant.*') ? 'active' : '' }}">Variants</a></li>
-                                <li class="nav-item"><a href="{{ route('unit.index') }}" class="nav-link {{ $is('unit.*') ? 'active' : '' }}">Units</a></li>
-                                <li class="nav-item"><a href="{{ route('store.index') }}" class="nav-link {{ $is('store.*') ? 'active' : '' }}">Stores / warehouses</a></li>
+                                @can('catalogue-manage')<li class="nav-item"><a href="{{ route('category.index') }}" class="nav-link {{ $is('category.*') ? 'active' : '' }}">Categories</a></li>@endcan
+                                @can('catalogue-manage')<li class="nav-item"><a href="{{ route('brand.index') }}" class="nav-link {{ $is('brand.*') ? 'active' : '' }}">Brands</a></li>@endcan
+                                @can('catalogue-manage')<li class="nav-item"><a href="{{ route('tag.index') }}" class="nav-link {{ $is('tag.*') ? 'active' : '' }}">Tags</a></li>@endcan
+                                @can('catalogue-manage')<li class="nav-item"><a href="{{ route('variant.index') }}" class="nav-link {{ $is('variant.*') ? 'active' : '' }}">Variants</a></li>@endcan
+                                @can('catalogue-manage')<li class="nav-item"><a href="{{ route('unit.index') }}" class="nav-link {{ $is('unit.*') ? 'active' : '' }}">Units</a></li>@endcan
+                                @can('catalogue-manage')<li class="nav-item"><a href="{{ route('store.index') }}" class="nav-link {{ $is('store.*') ? 'active' : '' }}">Stores / warehouses</a></li>@endcan
                             </ul>
                         </div>
                     </li>
 
+                    @endif
                     <li class="menu-title"><span>People</span></li>
+@if($authUser->can('customer-list') || $authUser->can('customer-edit'))
                     <li class="nav-item">
                         <a class="nav-link menu-link {{ $is('shop-customers.*') ? 'active' : '' }}" href="{{ route('shop-customers.index') }}">
                             <i class="ri-user-heart-line"></i> <span>Customers</span>
                         </a>
                     </li>
+                    @endif
+@if($authUser->can('user-list') || $authUser->can('role-list') || $authUser->can('permission-list'))
                     @php $usersOpen = $is('users.*', 'roles.*', 'permissions.*', 'user.overview', 'user.settings'); @endphp
                     <li class="nav-item">
                         <a class="nav-link menu-link {{ $usersOpen ? '' : 'collapsed' }}" href="#sidebarUsers" data-bs-toggle="collapse" role="button" aria-expanded="{{ $usersOpen ? 'true' : 'false' }}">
@@ -123,19 +136,22 @@
                         </a>
                         <div class="collapse menu-dropdown {{ $usersOpen ? 'show' : '' }}" id="sidebarUsers">
                             <ul class="nav nav-sm flex-column">
-                                <li class="nav-item"><a href="{{ route('users.index') }}" class="nav-link {{ $is('users.*') ? 'active' : '' }}">Staff users</a></li>
-                                <li class="nav-item"><a href="{{ route('roles.index') }}" class="nav-link {{ $is('roles.*') ? 'active' : '' }}">Roles</a></li>
-                                <li class="nav-item"><a href="{{ route('permissions.index') }}" class="nav-link {{ $is('permissions.*') ? 'active' : '' }}">Permissions</a></li>
+                                @can('user-list')<li class="nav-item"><a href="{{ route('users.index') }}" class="nav-link {{ $is('users.*') ? 'active' : '' }}">Staff users</a></li>@endcan
+                                @can('role-list')<li class="nav-item"><a href="{{ route('roles.index') }}" class="nav-link {{ $is('roles.*') ? 'active' : '' }}">Roles</a></li>@endcan
+                                @can('permission-list')<li class="nav-item"><a href="{{ route('permissions.index') }}" class="nav-link {{ $is('permissions.*') ? 'active' : '' }}">Permissions</a></li>@endcan
                             </ul>
                         </div>
                     </li>
 
+                    @endif
                     <li class="menu-title"><span>Store</span></li>
+@if($authUser->can('settings-manage'))
                     <li class="nav-item">
                         <a class="nav-link menu-link {{ $is('settings.*') ? 'active' : '' }}" href="{{ route('settings.index') }}">
                             <i class="ri-settings-4-line"></i> <span>Store settings</span>
                         </a>
                     </li>
+                    @endif
                     <li class="nav-item">
                         <a class="nav-link menu-link" href="{{ route('home') }}" target="_blank" rel="noopener">
                             <i class="ri-store-2-line"></i> <span>View shop</span> <i class="ri-external-link-line ms-auto fs-sm opacity-50"></i>
@@ -232,7 +248,7 @@
                         <div class="dropdown-menu dropdown-menu-end">
                             <h6 class="dropdown-header">Signed in as {{ $authUser->email }}</h6>
                             <a class="dropdown-item" href="{{ route('user.overview', $authUser->id) }}"><i class="mdi mdi-account-circle text-muted fs-lg align-middle me-1"></i> My profile</a>
-                            <a class="dropdown-item" href="{{ route('settings.index') }}"><i class="mdi mdi-cog-outline text-muted fs-lg align-middle me-1"></i> Store settings</a>
+                            @can('settings-manage')<a class="dropdown-item" href="{{ route('settings.index') }}"><i class="mdi mdi-cog-outline text-muted fs-lg align-middle me-1"></i> Store settings</a>@endcan
                             <div class="dropdown-divider"></div>
                             <form method="POST" action="{{ route('logout') }}">
                                 @csrf

@@ -52,14 +52,14 @@
         if (!btn) return;
         e.preventDefault();
         var name = btn.getAttribute('data-name') || 'this item';
-        L.confirm({ title: 'Delete ' + name + '?', text: 'This cannot be undone.', confirmButtonText: 'Delete' }).then(function (ok) {
+        L.confirm({ title: 'Delete ' + name + '?', text: btn.getAttribute('data-confirm-text') || 'This cannot be undone.', confirmButtonText: 'Delete' }).then(function (ok) {
             if (!ok) return;
             btn.disabled = true;
             L.request(btn.getAttribute('data-delete-url'), 'DELETE').then(function (data) {
                 if (data && data.success === false) throw new Error(data.message || 'Could not delete.');
                 var row = btn.closest('[data-row]') || btn.closest('tr');
                 if (row) { row.style.transition = 'opacity .3s'; row.style.opacity = 0; setTimeout(function () { row.remove(); }, 300); }
-                L.toast('success', (data && data.message) || 'Deleted.');
+                if (window.Swal && data && data.archived) { Swal.fire({ icon: 'info', title: 'Archived', text: data.message }); } else { L.toast('success', (data && data.message) || 'Deleted.'); }
                 if (btn.hasAttribute('data-reload')) setTimeout(function () { location.reload(); }, 600);
             }).catch(function (err) { btn.disabled = false; L.toast('error', err.message); });
         });

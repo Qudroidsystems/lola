@@ -155,64 +155,90 @@ Route::middleware('auth')->group(function () {
 |--------------------------------------------------------------------------
 */
 Route::middleware('staff')->group(function () {
+    // Every staff member: dashboard + own profile
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/chart', [DashboardController::class, 'chart'])->name('dashboard.chart');
+    Route::get('/overview/{id}', [OverviewController::class, 'show'])->name('user.overview');
+    Route::get('/settings/{id}', [OverviewController::class, 'show'])->name('user.settings')->whereNumber('id');
+    Route::put('/profile', [UserController::class, 'updateProfile'])->name('profile.update');
 
     // Orders (export must be declared before {order})
-    Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
-    Route::get('orders/export', [OrderController::class, 'export'])->name('orders.export');
-    Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
-    Route::get('orders/{order}/invoice', [OrderController::class, 'invoice'])->name('orders.invoice');
-    Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
-    Route::patch('orders/{order}/payment', [OrderController::class, 'updatePayment'])->name('orders.payment');
-    Route::post('orders/{order}/verify-payment', [OrderController::class, 'verifyPayment'])->name('orders.verify-payment');
+    Route::middleware('permission:order-list|order-edit')->group(function () {
+        Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
+        Route::get('orders/export', [OrderController::class, 'export'])->name('orders.export')->middleware('permission:order-export');
+        Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+        Route::get('orders/{order}/invoice', [OrderController::class, 'invoice'])->name('orders.invoice');
+    });
+    Route::middleware('permission:order-edit')->group(function () {
+        Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
+        Route::patch('orders/{order}/payment', [OrderController::class, 'updatePayment'])->name('orders.payment');
+        Route::post('orders/{order}/verify-payment', [OrderController::class, 'verifyPayment'])->name('orders.verify-payment');
+    });
 
     // Transactions & sales reporting
-    Route::get('transactions', [TransactionController::class, 'index'])->name('transactions.index');
-    Route::get('transactions/export', [TransactionController::class, 'export'])->name('transactions.export');
-    Route::get('sales', [SalesReportController::class, 'index'])->name('sales.index');
-    Route::get('sales/export', [SalesReportController::class, 'export'])->name('sales.export');
+    Route::middleware('permission:transaction-list')->group(function () {
+        Route::get('transactions', [TransactionController::class, 'index'])->name('transactions.index');
+        Route::get('transactions/export', [TransactionController::class, 'export'])->name('transactions.export');
+    });
+    Route::middleware('permission:sales-report')->group(function () {
+        Route::get('sales', [SalesReportController::class, 'index'])->name('sales.index');
+        Route::get('sales/export', [SalesReportController::class, 'export'])->name('sales.export');
+    });
+
+    // Point of sale
+    Route::middleware('permission:pos-use')->group(function () {
+        Route::get('pos', [PosController::class, 'index'])->name('pos.index');
+        Route::post('pos', [PosController::class, 'store'])->name('pos.store');
+    });
 
     // Shop customers (registered shoppers)
-    Route::get('shop-customers', [ShopCustomerController::class, 'index'])->name('shop-customers.index');
-    Route::get('shop-customers/{user}', [ShopCustomerController::class, 'show'])->name('shop-customers.show');
-    Route::patch('shop-customers/{user}/toggle', [ShopCustomerController::class, 'toggle'])->name('shop-customers.toggle');
+    Route::middleware('permission:customer-list|customer-edit')->group(function () {
+        Route::get('shop-customers', [ShopCustomerController::class, 'index'])->name('shop-customers.index');
+        Route::get('shop-customers/{user}', [ShopCustomerController::class, 'show'])->name('shop-customers.show');
+    });
+    Route::patch('shop-customers/{user}/toggle', [ShopCustomerController::class, 'toggle'])->name('shop-customers.toggle')->middleware('permission:customer-edit');
 
-    // Store settings
-    Route::get('settings', [SettingsController::class, 'index'])->name('settings.index');
-    Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
+    // Store settings & payment keys
+    Route::middleware('permission:settings-manage')->group(function () {
+        Route::get('settings', [SettingsController::class, 'index'])->name('settings.index');
+        Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
+    });
 
-    // Users, roles & permissions
+    // Staff users, roles & permissions (controllers check user-* / role-* / permission-*)
     Route::resource('roles', RoleController::class);
     Route::resource('users', UserController::class);
     Route::resource('permissions', PermissionController::class);
-    Route::get('/overview/{id}', [OverviewController::class, 'show'])->name('user.overview');
-    Route::get('/settings/{id}', [OverviewController::class, 'show'])->name('user.settings')->whereNumber('id');
     Route::get('/adduser/{id}', [RoleController::class, 'adduser'])->name('roles.adduser');
     Route::post('/updateuserrole', [RoleController::class, 'updateuserrole'])->name('roles.updateuserrole');
     Route::delete('/userid/{userid}/roleid/{roleid}', [RoleController::class, 'removeuserrole'])->name('roles.removeuserrole');
 
-    // Catalogue
-    Route::resource('category', CategoryController::class);
-    Route::delete('/deletecategory/{id}', [CategoryController::class, 'destroy']);
-    Route::resource('brand', BrandController::class);
-    Route::delete('/deletebrand/{id}', [BrandController::class, 'destroy']);
-    Route::resource('product', ProductController::class);
-    Route::post('/upload-images', [ProductController::class, 'uploadImages'])->name('upload.images');
-    Route::resource('tag', TagController::class);
-    Route::delete('/deletetag/{id}', [TagController::class, 'destroy']);
-    Route::resource('unit', UnitController::class);
-    Route::delete('/deleteunit/{id}', [UnitController::class, 'destroy']);
-    Route::resource('variant', VariantController::class);
-    Route::delete('/deletevariant/{id}', [VariantController::class, 'destroy']);
-    Route::resource('store', WarehouseController::class);
-    Route::delete('/deletestore/{id}', [WarehouseController::class, 'destroy']);
-    Route::get('stocks', [StockController::class, 'index'])->name('stocks.index');
-    Route::post('stocks', [StockController::class, 'store'])->name('stocks.store');
+    // Products
+    Route::get('product', [ProductController::class, 'index'])->name('product.index')->middleware('permission:product-list|product-create|product-edit|product-delete');
+    Route::get('product/create', [ProductController::class, 'create'])->name('product.create')->middleware('permission:product-create');
+    Route::post('product', [ProductController::class, 'store'])->name('product.store')->middleware('permission:product-create');
+    Route::get('product/{product}', [ProductController::class, 'show'])->name('product.show')->middleware('permission:product-list|product-edit');
+    Route::get('product/{product}/edit', [ProductController::class, 'edit'])->name('product.edit')->middleware('permission:product-list|product-edit');
+    Route::match(['put', 'patch'], 'product/{product}', [ProductController::class, 'update'])->name('product.update')->middleware('permission:product-edit');
+    Route::delete('product/{product}', [ProductController::class, 'destroy'])->name('product.destroy')->middleware('permission:product-delete');
+    Route::patch('product/{id}/restore', [ProductController::class, 'restore'])->name('product.restore')->middleware('permission:product-delete');
+    Route::middleware('permission:product-list|stock-adjust')->get('stocks', [StockController::class, 'index'])->name('stocks.index');
+    Route::middleware('permission:stock-adjust')->post('stocks', [StockController::class, 'store'])->name('stocks.store');
 
-    // Point of sale
-    Route::get('pos', [PosController::class, 'index'])->name('pos.index');
-    Route::post('pos', [PosController::class, 'store'])->name('pos.store');
+    // Catalogue set-up
+    Route::middleware('permission:catalogue-manage')->group(function () {
+        Route::resource('category', CategoryController::class);
+        Route::resource('brand', BrandController::class);
+        Route::resource('tag', TagController::class);
+        Route::resource('unit', UnitController::class);
+        Route::resource('variant', VariantController::class);
+        Route::resource('store', WarehouseController::class);
+        Route::delete('/deletecategory/{id}', [CategoryController::class, 'destroy']);
+        Route::delete('/deletebrand/{id}', [BrandController::class, 'destroy']);
+        Route::delete('/deletetag/{id}', [TagController::class, 'destroy']);
+        Route::delete('/deleteunit/{id}', [UnitController::class, 'destroy']);
+        Route::delete('/deletevariant/{id}', [VariantController::class, 'destroy']);
+        Route::delete('/deletestore/{id}', [WarehouseController::class, 'destroy']);
+    });
 
     // Older module URLs now point at the modules that replaced them.
     Route::redirect('customer', '/shop-customers')->name('customer.index');

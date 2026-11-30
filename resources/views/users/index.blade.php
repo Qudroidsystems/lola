@@ -28,7 +28,7 @@
                             <div><a href="{{ route('user.overview', $u->id) }}" class="fw-semibold text-body">{{ $u->name }}</a>@if($u->id === auth()->id())<span class="badge bg-light text-body ms-1">You</span>@endif<div class="small text-muted">{{ $u->email }}</div></div>
                         </div>
                     </td>
-                    <td>@foreach($u->roles as $r)<span class="badge bg-{{ $r->badge ?: 'primary' }}-subtle text-{{ $r->badge ?: 'primary' }} me-1">{{ $r->name }}</span>@endforeach</td>
+                    <td>@foreach($u->roles as $r)<span class="badge bg-{{ role_color($r->badge) }}-subtle text-{{ role_color($r->badge) }} me-1">{{ $r->name }}</span>@endforeach</td>
                     <td class="small text-muted">{{ $u->last_login_at ? $u->last_login_at->diffForHumans() : 'Never' }}</td>
                     <td>@if($u->is_active ?? true)<span class="badge bg-success-subtle text-success status-badge">Active</span>@else<span class="badge bg-danger-subtle text-danger status-badge">Disabled</span>@endif</td>
                     <td class="text-end text-nowrap">

@@ -20,9 +20,26 @@ class UserController extends Controller
         $this->middleware('permission:user-delete', ['only' => ['destroy']]);
     }
 
+    /** Roles the current user may hand out (only Super Admins can grant Super Admin). */
     private function staffRoles()
     {
-        return Role::whereNotIn('name', User::CUSTOMER_ROLES)->orderBy('name')->get();
+        return Role::whereNotIn('name', User::CUSTOMER_ROLES)
+            ->when(!auth()->user()->isSuperAdmin(), fn ($q) => $q->where('name', '!=', 'Super Admin'))
+            ->orderBy('name')->get();
+    }
+
+    private function guardSuperAdmin(Request $request, ?User $target, array $roles = [])
+    {
+        if ($request->user()->isSuperAdmin()) {
+            return null;
+        }
+        if (in_array('Super Admin', $roles, true)) {
+            return back()->with('error', 'Only a Super Admin can give someone the Super Admin role.');
+        }
+        if ($target && $target->isSuperAdmin()) {
+            return back()->with('error', 'Only a Super Admin can change a Super Admin account.');
+        }
+        return null;
     }
 
     public function index(Request $request)
@@ -67,6 +84,10 @@ class UserController extends Controller
             'roles.*'  => ['string', Rule::exists('roles', 'name'), Rule::notIn(User::CUSTOMER_ROLES)],
         ]);
 
+        if ($deny = $this->guardSuperAdmin($request, null, $data['roles'])) {
+            return $deny;
+        }
+
         $user = User::create([
             'name'     => $data['name'],
             'email'    => strtolower($data['email']),
@@ -91,6 +112,10 @@ class UserController extends Controller
             'roles.*'  => ['string', Rule::exists('roles', 'name')],
             'is_active'=> 'sometimes|boolean',
         ]);
+
+        if ($deny = $this->guardSuperAdmin($request, $user, $data['roles'] ?? [])) {
+            return $deny;
+        }
 
         $user->fill(collect($data)->only(['name', 'email', 'phone'])->all());
         if (!empty($data['password'])) {
@@ -120,10 +145,32 @@ class UserController extends Controller
         if ($user->id === $request->user()->id) {
             return response()->json(['success' => false, 'message' => 'You cannot delete your own account.'], 422);
         }
+        if ($user->isSuperAdmin() && !$request->user()->isSuperAdmin()) {
+            return response()->json(['success' => false, 'message' => 'Only a Super Admin can delete a Super Admin.'], 403);
+        }
         if ($user->hasRole('Super Admin') && User::role('Super Admin')->count() <= 1) {
             return response()->json(['success' => false, 'message' => 'You cannot delete the last Super Admin.'], 422);
         }
         $user->delete();
         return response()->json(['success' => true, 'message' => 'Staff account deleted.']);
+    }
+
+    /** Any staff member can update their own name, email, phone and password. */
+    public function updateProfile(Request $request)
+    {
+        $user = $request->user();
+        $data = $request->validate([
+            'name'             => 'required|string|max:255',
+            'email'            => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'phone'            => 'nullable|string|max:30',
+            'current_password' => ['nullable', 'required_with:password', 'current_password'],
+            'password'         => ['nullable', 'confirmed', Password::min(8)->letters()->numbers()],
+        ]);
+        $user->fill(collect($data)->only(['name', 'email', 'phone'])->all());
+        if (!empty($data['password'])) {
+            $user->password = Hash::make($data['password']);
+        }
+        $user->save();
+        return back()->with('success', 'Your profile was updated.');
     }
 }

@@ -15,7 +15,7 @@
                 <div class="row g-3 mb-3">
                     <div class="col-md-8"><label class="form-label fw-semibold">Role name</label><input name="name" class="form-control" value="{{ old('name', $role->name) }}" required @readonly($role->name === 'Super Admin')></div>
                     <div class="col-md-4"><label class="form-label fw-semibold">Colour</label>
-                        <select name="badge" class="form-select">@foreach(['primary', 'success', 'info', 'warning', 'danger', 'secondary'] as $c)<option value="{{ $c }}" @selected($role->badge === $c)>{{ ucfirst($c) }}</option>@endforeach</select>
+                        <select name="badge" class="form-select">@foreach(['primary', 'success', 'info', 'warning', 'danger', 'secondary'] as $c)<option value="{{ $c }}" @selected(role_color($role->badge) === $c)>{{ ucfirst($c) }}</option>@endforeach</select>
                     </div>
                 </div>
                 @include('roles.partials-permissions', ['checked' => old('permission', $role->permissions->pluck('id')->all())])

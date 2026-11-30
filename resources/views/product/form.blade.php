@@ -16,6 +16,14 @@
     'actions' => $product->exists ? '<a href="' . route('shop.show', $product) . '" target="_blank" class="cb-hero-btn"><i class="ri-external-link-line"></i> View in shop</a>' : '',
 ])
 
+@if($product->exists && $product->trashed())
+    <div class="cb-banner warning d-flex flex-wrap align-items-center gap-2">
+        <i class="ri-archive-line"></i>
+        <div class="flex-grow-1"><b>This product is archived.</b> It's hidden from the shop and the product list because it has past orders. Restore it to edit or sell it again.</div>
+        <form method="POST" action="{{ route('product.restore', $product->id) }}">@csrf @method('PATCH')<button class="btn btn-sm btn-warning"><i class="ri-arrow-go-back-line"></i> Restore product</button></form>
+    </div>
+@endif
+
 <form method="POST" action="{{ $product->exists ? route('product.update', $product) : route('product.store') }}" enctype="multipart/form-data" id="productForm">
     @csrf
     @if($product->exists) @method('PUT') @endif

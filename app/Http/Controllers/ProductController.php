@@ -40,7 +40,7 @@ class ProductController extends Controller
 
     public function index(Request $request)
     {
-        $q = Product::query()->with(['categories', 'brands'])->withSum(['orderItems as sold' => function ($oi) {
+        $q = Product::query()->with(['categories', 'brands'])->withExists('orderItems')->withSum(['orderItems as sold' => function ($oi) {
             $oi->whereHas('order', fn ($o) => $o->revenue());
         }], 'quantity');
 
@@ -51,7 +51,9 @@ class ProductController extends Controller
         if ($request->filled('category')) {
             $q->whereHas('categories', fn ($c) => $c->where('categories.id', $request->category));
         }
-        if ($request->filled('status')) {
+        if ($request->query('status') === 'archived') {
+            $q->onlyTrashed();
+        } elseif ($request->filled('status')) {
             $q->whereRaw('LOWER(status) = ?', [strtolower($request->status)]);
         }
         match ($request->query('stock')) {
@@ -77,6 +79,7 @@ class ProductController extends Controller
             'low'       => Product::where('stock', '>', 0)->whereColumn('stock', '<=', 'stock_alert')->count(),
             'out'       => Product::where('stock', '<=', 0)->count(),
             'value'     => (float) Product::selectRaw('SUM(stock * COALESCE(NULLIF(cost_price, 0), base_price)) as v')->value('v'),
+            'archived'  => Product::onlyTrashed()->count(),
         ];
 
         return view('product.index', compact('products', 'categories', 'stats'));
@@ -100,7 +103,7 @@ class ProductController extends Controller
 
     public function edit(string $id)
     {
-        $product = Product::with(['categories', 'tags', 'units', 'brands', 'warehouses', 'images'])->findOrFail($id);
+        $product = Product::withTrashed()->with(['categories', 'tags', 'units', 'brands', 'warehouses', 'images'])->findOrFail($id);
         $movements = Stock::where('product_id', $id)->with('user:id,name')->latest()->take(10)->get();
         return view('product.form', array_merge($this->formData(), compact('product', 'movements')));
     }
@@ -240,15 +243,25 @@ class ProductController extends Controller
         return redirect()->route('product.edit', $product)->with('success', 'Product saved.');
     }
 
+    /**
+     * Products that appear in orders are ARCHIVED (soft-deleted) so order history,
+     * invoices and sales reports stay correct. Products never ordered are deleted for good.
+     */
     public function destroy(Request $request, string $id)
     {
         $product = Product::with('images')->findOrFail($id);
 
+        // Nobody should be able to keep buying it.
+        $product->cartItems()->delete();
+        \App\Models\WishlistItem::where('product_id', $product->id)->delete();
+        \App\Models\ComparedProduct::where('product_id', $product->id)->delete();
+
         if ($product->orderItems()->exists()) {
-            // Keep order history intact: hide instead of deleting.
-            $product->update(['status' => 'draft']);
-            $msg = 'This product has orders, so it was unpublished (moved to Draft) instead of deleted.';
-            return $request->expectsJson() ? response()->json(['success' => true, 'message' => $msg]) : back()->with('warning', $msg);
+            $product->delete(); // soft delete
+            $msg = "“{$product->name}” was archived. It has past orders, so it's kept for your records — find it under Products → Archived to restore it.";
+            return $request->expectsJson()
+                ? response()->json(['success' => true, 'archived' => true, 'message' => $msg])
+                : redirect()->route('product.index')->with('success', $msg);
         }
 
         DB::transaction(function () use ($product) {
@@ -256,19 +269,29 @@ class ProductController extends Controller
             foreach ($product->images as $image) {
                 $this->deleteFile($image->path);
                 $product->images()->detach($image->id);
+                $image->delete();
             }
             $product->categories()->detach();
             $product->tags()->detach();
             $product->units()->detach();
             $product->brands()->detach();
             $product->warehouses()->detach();
-            $product->cartItems()->delete();
-            $product->delete();
+            Stock::where('product_id', $product->id)->delete();
+            \App\Models\Review::where('product_id', $product->id)->delete();
+            $product->forceDelete();
         });
 
+        $msg = "“{$product->name}” was deleted.";
         return $request->expectsJson()
-            ? response()->json(['success' => true, 'message' => 'Product deleted.'])
-            : redirect()->route('product.index')->with('success', 'Product deleted.');
+            ? response()->json(['success' => true, 'archived' => false, 'message' => $msg])
+            : redirect()->route('product.index')->with('success', $msg);
+    }
+
+    public function restore(string $id)
+    {
+        $product = Product::onlyTrashed()->findOrFail($id);
+        $product->restore();
+        return redirect()->route('product.edit', $product)->with('success', "“{$product->name}” was restored. It's back in your catalogue (check its status before publishing).");
     }
 
     /** Storefront live search (JSON). */

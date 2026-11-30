@@ -256,6 +256,66 @@ class StoreFlowTest extends TestCase
         $this->getJson('/products/search?q=gold')->assertJsonPath('results.0.name', 'Gold Ring');
     }
 
+    public function test_product_delete_archives_when_ordered_and_removes_otherwise(): void
+    {
+        $this->actingAs($this->admin);
+        $fresh = Product::create(['name' => 'Never Sold', 'sku' => 'NS-1', 'status' => 'published', 'stock' => 2, 'stock_alert' => 1, 'base_price' => 100]);
+        $this->deleteJson(route('product.destroy', $fresh))->assertJson(['success' => true, 'archived' => false]);
+        $this->assertNull(Product::withTrashed()->find($fresh->id));
+
+        $this->actingAs($this->customer);
+        app(CartService::class)->add($this->product, 1);
+        $order = app(\App\Services\OrderService::class)->placeFromCart($this->customer, ['name' => 'C', 'email' => 'c@t.com', 'phone' => '1', 'address' => 'a', 'city' => 'b', 'state' => 'c'], 'cod');
+        $this->postJson('/wishlist', ['product_id' => $this->product->id]);
+
+        $this->actingAs($this->admin);
+        $this->deleteJson(route('product.destroy', $this->product))->assertJson(['success' => true, 'archived' => true]);
+        $this->assertSoftDeleted('products', ['id' => $this->product->id]);
+        $this->assertSame(0, \App\Models\WishlistItem::count());
+        $this->get('/product')->assertOk()->assertDontSee('Gold Ring');
+        $this->get('/product?status=archived')->assertOk()->assertSee('Gold Ring')->assertSee('Restore');
+        $this->get(route('orders.show', $order))->assertOk()->assertSee('Gold Ring');
+        $this->get(route('product.edit', $this->product->id))->assertOk()->assertSee('This product is archived');
+        $this->get('/sales')->assertOk();
+        $this->get('/shop/show/' . $this->product->id)->assertNotFound();
+
+        $this->patch(route('product.restore', $this->product->id))->assertRedirect(route('product.edit', $this->product->id));
+        $this->assertNotSoftDeleted('products', ['id' => $this->product->id]);
+    }
+
+    public function test_roles_limit_what_staff_can_do(): void
+    {
+        $this->artisan('migrate'); // runs the permission migration in the test DB
+        $assistant = User::create(['name' => 'Sam Sales', 'email' => 'sam@test.com', 'password' => Hash::make('secret123')]);
+        $assistant->assignRole('Sales Assistant');
+
+        $this->actingAs($assistant);
+        $this->get('/dashboard')->assertOk()->assertDontSee('Store settings');
+        $this->get('/orders')->assertOk();
+        $this->get('/pos')->assertOk();
+        $this->get('/product')->assertOk();
+        $this->get('/settings')->assertForbidden()->assertSee('have access');
+        $this->get('/users')->assertForbidden();
+        $this->get('/category')->assertForbidden();
+        $this->get('/product/create')->assertForbidden();
+        $this->deleteJson(route('product.destroy', $this->product))->assertForbidden();
+        $this->get('/overview/' . $assistant->id)->assertOk();
+        $this->put('/profile', ['name' => 'Sam S', 'email' => 'sam@test.com'])->assertSessionHas('success');
+
+        // An Admin (not Super Admin) can manage staff but cannot create or change Super Admins
+        $boss = User::create(['name' => 'Ade Admin', 'email' => 'ade@test.com', 'password' => Hash::make('secret123')]);
+        Role::firstOrCreate(['name' => 'Admin']);
+        $boss->assignRole('Admin');
+        $boss->givePermissionTo(\Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'user-create']), \Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'user-edit']), \Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'user-list']));
+        $this->actingAs($boss);
+        $this->post('/users', ['name' => 'X', 'email' => 'x@test.com', 'password' => 'abc12345', 'password_confirmation' => 'abc12345', 'roles' => ['Super Admin']])->assertSessionHas('error');
+        $this->assertDatabaseMissing('users', ['email' => 'x@test.com']);
+        $this->put('/users/' . $this->admin->id, ['name' => 'Hacked', 'email' => 'admin@test.com'])->assertSessionHas('error');
+        $this->assertSame('Ada Admin', $this->admin->fresh()->name);
+        $this->post('/users', ['name' => 'New Staff', 'email' => 'ns@test.com', 'password' => 'abc12345', 'password_confirmation' => 'abc12345', 'roles' => ['Sales Assistant']])->assertSessionHas('success');
+        $this->assertTrue(User::where('email', 'ns@test.com')->first()->hasRole('Sales Assistant'));
+    }
+
     public function test_storefront_pages_render(): void
     {
         foreach (['/', '/shop', '/shop/show/' . $this->product->id, '/about', '/cart', '/register', '/password/reset'] as $url) {
