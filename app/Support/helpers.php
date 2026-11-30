@@ -21,13 +21,7 @@ if (!function_exists('product_image')) {
     /** Public URL for a stored product/category image path, with a placeholder fallback. */
     function product_image(?string $path): string
     {
-        if (!$path) {
-            return asset('admin-theme/images/placeholder.svg');
-        }
-        if (preg_match('#^https?://#', $path)) {
-            return $path;
-        }
-        return asset(ltrim($path, '/'));
+        return \App\Support\Uploads::url($path) ?? asset('admin-theme/images/placeholder.svg');
     }
 }
 
@@ -38,7 +32,8 @@ if (!function_exists('role_color')) {
      */
     function role_color(?string $badge): string
     {
-        $c = strtolower(trim(preg_replace('/^.*badge-/', '', (string) $badge)));
+        // "badge bg-primary" (portal), "badge badge-primary" (old lola) or "primary"
+        $c = strtolower(trim(preg_replace('/^.*(?:badge-|bg-)/', '', (string) $badge)));
         $c = $c === 'light' ? 'secondary' : $c;
         return in_array($c, ['primary', 'secondary', 'success', 'info', 'warning', 'danger', 'dark'], true) ? $c : 'primary';
     }

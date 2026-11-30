@@ -1,86 +1,100 @@
 @extends('layouts.master')
-@section('title', $user->name)
+@section('title', 'User Overview')
 @section('content')
-@include('layouts.partials.hero', [
-    'title' => $isSelf ? 'My profile' : $user->name, 'icon' => 'ri-user-settings-line',
-    'subtitle' => $user->email,
-    'back' => auth()->user()->can('user-list') ? route('users.index') : route('dashboard'), 'backLabel' => auth()->user()->can('user-list') ? 'Staff users' : 'Dashboard',
-    'pills' => array_merge($user->roles->map(fn ($r) => '<i class="ri-shield-check-line"></i> ' . e($r->name))->all(), [
-        '<i class="ri-calendar-line"></i> Joined ' . $user->created_at?->format('d M Y'),
-        '<i class="ri-login-circle-line"></i> ' . ($user->last_login_at ? 'Last sign in ' . $user->last_login_at->diffForHumans() : 'Never signed in'),
-    ]),
-])
-<div class="row g-3">
-    <div class="col-xl-7">
-        @if($isSelf || $canManage)
-        <form class="cb-card" method="POST" action="{{ $isSelf ? route('profile.update') : route('users.update', $user->id) }}">
-            @csrf @method('PUT')
-            <div class="cb-card-header"><h5><i class="ri-user-3-line"></i> {{ $isSelf ? 'My details' : 'Details' }}</h5></div>
-            <div class="cb-card-body row g-3">
-                <div class="col-md-6"><label class="form-label fw-semibold">Full name</label><input name="name" class="form-control" value="{{ old('name', $user->name) }}" required></div>
-                <div class="col-md-6"><label class="form-label fw-semibold">Phone</label><input name="phone" class="form-control" value="{{ old('phone', $user->phone) }}"></div>
-                <div class="col-12"><label class="form-label fw-semibold">Email</label><input type="email" name="email" class="form-control" value="{{ old('email', $user->email) }}" required></div>
-                @if($isSelf)
-                    <div class="col-md-4"><label class="form-label fw-semibold">Current password</label><input type="password" name="current_password" class="form-control" autocomplete="current-password" placeholder="Needed to change it"></div>
-                    <div class="col-md-4"><label class="form-label fw-semibold">New password</label><input type="password" name="password" class="form-control" autocomplete="new-password" placeholder="Leave blank to keep"></div>
-                    <div class="col-md-4"><label class="form-label fw-semibold">Confirm</label><input type="password" name="password_confirmation" class="form-control" autocomplete="new-password"></div>
-                @else
-                    <div class="col-md-6"><label class="form-label fw-semibold">Set a new password</label><input type="password" name="password" class="form-control" autocomplete="new-password" placeholder="Leave blank to keep"></div>
-                    <div class="col-md-6"><label class="form-label fw-semibold">Confirm</label><input type="password" name="password_confirmation" class="form-control" autocomplete="new-password"></div>
-                    <div class="col-12">
-                        <label class="form-label fw-semibold">Roles</label>
-                        <div class="d-flex flex-wrap gap-2">
-                            @foreach($roles as $r)
-                                <input type="checkbox" class="btn-check" name="roles[]" value="{{ $r->name }}" id="r{{ $r->id }}" @checked($user->hasRole($r->name))>
-                                <label class="btn btn-sm btn-outline-{{ role_color($r->badge) }} rounded-pill" for="r{{ $r->id }}">{{ $r->name }}</label>
-                            @endforeach
-                        </div>
-                        <div class="form-text">Change what each role can do under Staff &amp; access → Roles.</div>
+@include('users.partials.profile-head', ['heading' => 'Overview', 'tabs' => [
+    'personalDetails'  => ['ri-user-line', 'Profile & Details'],
+    'rolesAccess'      => ['ri-shield-keyhole-line', 'Roles & Access'],
+    'activityTimeline' => ['ri-history-line', 'Activity Timeline'],
+]])
+
+<div class="card">
+    <div class="card-body">
+        <div class="tab-content">
+
+            <div class="tab-pane active" id="personalDetails" role="tabpanel">
+                @include('users.partials.profile-avatar')
+                <div class="row g-3">
+                    <div class="col-12"><h5 class="mb-3 border-bottom pb-2">Personal Information</h5></div>
+                    @foreach([
+                        'First Name'     => $userbio?->firstname,
+                        'Last Name'      => $userbio?->lastname,
+                        'Other Names'    => $userbio?->othernames,
+                        'Phone'          => $userbio?->phone ?? $user->phone,
+                        'Gender'         => $userbio?->gender ? ucfirst($userbio->gender) : null,
+                        'Marital Status' => $userbio?->maritalstatus ? ucfirst($userbio->maritalstatus) : null,
+                        'Nationality'    => $userbio?->nationality,
+                        'Date of Birth'  => $userbio?->dob ? \Illuminate\Support\Carbon::parse($userbio->dob)->format('d M Y') : null,
+                    ] as $label => $value)
+                    <div class="col-md-6">
+                        <label class="form-label">{{ $label }}</label>
+                        <input type="text" class="form-control" value="{{ $value ?: 'N/A' }}" readonly>
                     </div>
+                    @endforeach
                     <div class="col-12">
-                        <input type="hidden" name="is_active" value="0">
-                        <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="is_active" value="1" id="is_active" @checked($user->is_active ?? true)><label class="form-check-label" for="is_active">Account active (can sign in)</label></div>
+                        <label class="form-label">Address</label>
+                        <textarea class="form-control" rows="3" readonly>{{ $userbio?->address ?: 'N/A' }}</textarea>
                     </div>
+                </div>
+            </div>
+
+            <div class="tab-pane" id="rolesAccess" role="tabpanel">
+                @if($user->isSuperAdmin())
+                <div class="alert alert-info"><i class="ri-vip-crown-line me-1"></i> Super Admin has full access to everything, whatever is listed below.</div>
                 @endif
-            </div>
-            <div class="p-3 border-top text-end"><button class="btn btn-primary"><i class="ri-save-3-line me-1"></i> Save</button></div>
-        </form>
-        @else
-        <div class="cb-card">
-            <div class="cb-card-header"><h5><i class="ri-user-3-line"></i> Details</h5></div>
-            <div class="cb-card-body">
-                <div class="kv"><span>Name</span><span>{{ $user->name }}</span></div>
-                <div class="kv"><span>Email</span><span>{{ $user->email }}</span></div>
-                <div class="kv"><span>Phone</span><span>{{ $user->phone ?? '—' }}</span></div>
-                <p class="small text-muted mt-3 mb-0"><i class="ri-lock-line"></i> You can view this account but not change it.</p>
-            </div>
-        </div>
-        @endif
-    </div>
-    <div class="col-xl-5">
-        <div class="cb-card">
-            <div class="cb-card-header"><h5><i class="ri-key-2-line"></i> What they can do</h5></div>
-            <div class="cb-card-body">
-                @if($user->hasRole('Super Admin'))
-                    <p class="mb-0"><i class="ri-shield-star-line text-warning"></i> <b>Super Admin</b> — full access to everything.</p>
-                @else
-                    @forelse($user->getAllPermissions()->sortBy('name') as $p)
-                        <span class="badge bg-light text-body border me-1 mb-1">{{ $p->name }}</span>
-                    @empty
-                        <p class="text-muted small mb-0">No permissions beyond the basic admin area.</p>
-                    @endforelse
-                @endif
-            </div>
-        </div>
-        <div class="cb-card">
-            <div class="cb-card-header"><h5><i class="ri-history-line"></i> Recent order activity</h5></div>
-            <div class="cb-card-body">
-                @forelse($activity as $a)
-                    <div class="kv"><span>{{ ucfirst($a->status) }} · @if($a->order)<a href="{{ route('orders.show', $a->order_id) }}">{{ $a->order->order_number }}</a>@endif</span><span class="small text-muted">{{ $a->created_at->diffForHumans() }}</span></div>
+                @forelse($user->roles as $role)
+                <div class="border rounded p-3 mb-3">
+                    <div class="d-flex align-items-center mb-2">
+                        <h6 class="mb-0 flex-grow-1"><span class="badge bg-{{ role_color($role->badge) }} me-2">{{ $role->name }}</span>{{ $role->permissions->count() }} permission(s)</h6>
+                        @can('View role')<a href="{{ route('roles.show', $role->id) }}" class="small">View role →</a>@endcan
+                    </div>
+                    @foreach($role->permissions->sortBy('name') as $p)
+                        <span class="profile-perm" title="{{ \App\Support\PermissionMeta::for($p->name)['desc'] }}"><i class="ri-check-line"></i>{{ $p->name }}</span>
+                    @endforeach
+                </div>
                 @empty
-                    <p class="text-muted small mb-0">No order updates yet.</p>
+                <div class="text-center text-muted py-5"><i class="ri-shield-line fs-1 d-block mb-2"></i>This user has no role, so they can't open any admin page.</div>
                 @endforelse
             </div>
+
+            <div class="tab-pane" id="activityTimeline" role="tabpanel">
+                <h5 class="mb-4">Account Activity Timeline</h5>
+                <div class="timeline">
+                    <div class="timeline-item">
+                        <div class="timeline-date">{{ $user->last_login_at ? \Illuminate\Support\Carbon::parse($user->last_login_at)->format('d M Y, H:i') : '—' }}</div>
+                        <div class="timeline-content">
+                            <h6>Last Sign In</h6>
+                            <p class="text-muted mb-0">{{ $user->last_login_at ? \Illuminate\Support\Carbon::parse($user->last_login_at)->diffForHumans() : 'Has not signed in yet' }}</p>
+                        </div>
+                    </div>
+                    @foreach($activity as $a)
+                    <div class="timeline-item">
+                        <div class="timeline-date">{{ $a->created_at?->format('d M Y, H:i') }}</div>
+                        <div class="timeline-content">
+                            <h6>Order {{ $a->order?->order_number ?? '#'.$a->order_id }} → {{ ucfirst(str_replace('_', ' ', $a->status)) }}</h6>
+                            @if($a->note)<p class="text-muted mb-0">{{ $a->note }}</p>@endif
+                            @if($a->order && auth()->user()->can('View orders'))<a href="{{ route('orders.show', $a->order_id) }}" class="small">Open order</a>@endif
+                        </div>
+                    </div>
+                    @endforeach
+                    @if($userbio?->updated_at)
+                    <div class="timeline-item">
+                        <div class="timeline-date">{{ $userbio->updated_at->format('d M Y') }}</div>
+                        <div class="timeline-content"><h6>Profile Updated</h6><p class="text-muted mb-0">Personal information was last modified</p></div>
+                    </div>
+                    @endif
+                    @if($user->email_verified_at)
+                    <div class="timeline-item">
+                        <div class="timeline-date">{{ \Illuminate\Support\Carbon::parse($user->email_verified_at)->format('d M Y') }}</div>
+                        <div class="timeline-content"><h6>Email Verified</h6><p class="text-muted mb-0">Email address was confirmed</p></div>
+                    </div>
+                    @endif
+                    <div class="timeline-item">
+                        <div class="timeline-date">{{ $user->created_at?->format('d M Y') }}</div>
+                        <div class="timeline-content"><h6>Account Created</h6><p class="text-muted mb-0">{{ $user->google_id ? 'Signed up with Google' : 'Account was registered' }}</p></div>
+                    </div>
+                </div>
+            </div>
+
         </div>
     </div>
 </div>

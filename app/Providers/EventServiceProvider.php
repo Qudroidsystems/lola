@@ -18,6 +18,12 @@ class EventServiceProvider extends ServiceProvider
         \Illuminate\Auth\Events\Login::class => [
             \App\Listeners\HandleUserLogin::class,
         ],
+        \Illuminate\Auth\Events\Failed::class => [
+            \App\Listeners\HandleUserLogin::class,
+        ],
+        \Illuminate\Auth\Events\Logout::class => [
+            \App\Listeners\HandleUserLogin::class,
+        ],
         Registered::class => [
             SendEmailVerificationNotification::class,
         ],

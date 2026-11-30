@@ -63,6 +63,9 @@
             <div class="d-flex justify-content-between py-1"><span class="muted">Shipping</span><span>{{ (float) $order->shipping > 0 ? money($order->shipping) : 'Free' }}</span></div>
             @if((float) $order->tax > 0)<div class="d-flex justify-content-between py-1"><span class="muted">Tax</span><span>{{ money($order->tax) }}</span></div>@endif
             <div class="d-flex justify-content-between py-2 border-top mt-1 fw-bold fs-5"><span>Total</span><span>{{ money($order->total) }}</span></div>
+            @if($order->isForeignCurrency())
+                <div class="d-flex justify-content-between py-1"><span class="muted">Paid in {{ $order->charge_currency }}</span><span class="fw-semibold">{{ \App\Support\Store::format($order->chargeAmount(), $order->charge_currency) }}</span></div>
+            @endif
         </div>
     </div>
     <p class="muted small mt-4 mb-0">Thank you for shopping with {{ $storeName }}.</p>

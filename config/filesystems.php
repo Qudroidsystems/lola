@@ -36,11 +36,23 @@ return [
             'throw' => false,
         ],
 
+        // Uploads (product photos, category covers, profile pictures) are written
+        // straight into public/storage — the folder the web server serves — so
+        // they work without a storage:link symlink (XAMPP, cPanel, git deploys).
+        // Set PUBLIC_UPLOADS_PATH in .env if your web root is somewhere else
+        // (e.g. /home/user/public_html/storage).
         'public' => [
             'driver' => 'local',
-            'root' => storage_path('app/public/'),
+            'root' => env('PUBLIC_UPLOADS_PATH', public_path('storage')),
             'url' => env('APP_URL').'/storage',
             'visibility' => 'public',
+            'throw' => false,
+        ],
+
+        // Where uploads used to go. Only read from (see MediaController / lola:sync-uploads).
+        'legacy_public' => [
+            'driver' => 'local',
+            'root' => storage_path('app/public'),
             'throw' => false,
         ],
 
@@ -69,8 +81,7 @@ return [
     |
     */
 
-    'links' => [
-        public_path('storage') => storage_path('app/public'),
-    ],
+    // public/storage is a real folder now (see the "public" disk), so no link is needed.
+    'links' => [],
 
 ];

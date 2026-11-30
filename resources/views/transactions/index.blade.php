@@ -45,7 +45,7 @@
                     <td>@if($p->order)<a href="{{ route('orders.show', $p->order) }}" class="fw-medium">{{ $p->order->reference }}</a>@else <span class="text-muted">#{{ $p->order_id }}</span>@endif</td>
                     <td>{{ $p->order->customer_name ?? '—' }}<div class="small text-muted">{{ $p->order->customer_email ?? '' }}</div></td>
                     <td>{{ $p->method_label }}@if($p->channel)<div class="small text-muted">{{ ucfirst(str_replace('_', ' ', $p->channel)) }}</div>@endif</td>
-                    <td class="text-end money fw-semibold">{{ $p->currency }} {{ number_format((float) $p->amount, 2) }}</td>
+                    <td class="text-end money fw-semibold">{{ \App\Support\Store::format($p->amount, $p->currency ?: \App\Support\Store::currency()) }}@if($p->currency && strtoupper($p->currency) !== \App\Support\Store::currency() && $p->base_amount)<div class="small text-muted fw-normal">≈ {{ money($p->base_amount) }}</div>@endif</td>
                     <td>@include('layouts.partials.status-pill', ['color' => $p->status_color, 'label' => ucfirst($p->status)])@if($p->paid_at)<div class="small text-muted mt-1">{{ $p->paid_at->format('d M, H:i') }}</div>@endif</td>
                 </tr>
             @empty

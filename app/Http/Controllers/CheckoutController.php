@@ -53,9 +53,16 @@ class CheckoutController extends Controller
             'notes'          => 'nullable|string|max:1000',
             'payment_method' => 'required|in:' . implode(',', array_keys($methods) ?: ['none']),
             'save_address'   => 'sometimes|boolean',
+            'currency'       => 'nullable|string|size:3',
         ], [
             'payment_method.in' => 'Please choose a payment method.',
         ]);
+
+        // The shopper switched currency in another tab after this page loaded.
+        if (!empty($data['currency']) && strtoupper($data['currency']) !== Store::displayCurrency()) {
+            return redirect()->route('checkout')->withInput()
+                ->with('warning', 'Prices are now shown in ' . Store::displayCurrency() . '. Please check your total and place the order again.');
+        }
 
         try {
             $order = $this->orders->placeFromCart($request->user(), $data, $data['payment_method']);

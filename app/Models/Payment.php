@@ -11,7 +11,7 @@ class Payment extends Model
 
     protected $fillable = [
         'order_id', 'customer_id', 'user_id', 'payment_method', 'transaction_id', 'reference',
-        'amount', 'currency', 'status', 'channel', 'gateway_response', 'paid_at',
+        'amount', 'base_amount', 'currency', 'status', 'channel', 'gateway_response', 'paid_at',
     ];
 
     protected $casts = [

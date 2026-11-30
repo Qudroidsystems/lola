@@ -1,4 +1,4 @@
 <div class="row g-3">
-    <div class="col-12"><label class="form-label fw-semibold">Permission key *</label><input name="name" class="form-control" value="{{ old('name') }}" required placeholder="e.g. order-refund"><div class="form-text">lowercase-with-dashes. The part before the first dash is used as its group.</div></div>
-    <div class="col-12"><label class="form-label fw-semibold">Group (optional)</label><input name="title" class="form-control" value="{{ old('title') }}" placeholder="e.g. orders"></div>
+    <div class="col-12"><label class="form-label fw-semibold">Permission name *</label><input name="name" class="form-control" value="{{ old('name') }}" required placeholder="e.g. Refund orders"><div class="form-text">Start with a verb, like the others: View, Create, Update, Delete, Manage…</div></div>
+    <div class="col-12"><label class="form-label fw-semibold">Group</label><input name="title" class="form-control" value="{{ old('title') }}" placeholder="e.g. Orders" list="permGroups"><datalist id="permGroups">@foreach(($groups ?? []) as $g)<option value="{{ $g }}">@endforeach</datalist></div>
 </div>

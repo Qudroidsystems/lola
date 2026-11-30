@@ -12,11 +12,6 @@ class ForgotPasswordController extends Controller
 {
     use SendsPasswordResetEmails;
 
-    public function __construct()
-    {
-        $this->middleware('guest');
-    }
-
     public function showLinkRequestForm(Request $request)
     {
         return view('auth.passwords.email', ['isAdmin' => $request->routeIs('admin.*') || $request->boolean('admin')]);

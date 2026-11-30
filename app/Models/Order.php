@@ -41,6 +41,7 @@ class Order extends Model
 
     protected $fillable = [
         'order_number', 'user_id', 'subtotal', 'discount', 'tax', 'shipping', 'total', 'currency',
+        'base_currency', 'exchange_rate', 'charged_total',
         'status', 'payment_status', 'payment_method', 'payment_intent', 'paid_at', 'stock_restored',
         'name', 'email', 'phone', 'address', 'city', 'state', 'country', 'postal_code', 'notes',
     ];
@@ -53,7 +54,59 @@ class Order extends Model
         'shipping'       => 'decimal:2',
         'tax'            => 'decimal:2',
         'discount'       => 'decimal:2',
+        'charged_total'  => 'decimal:2',
+        'exchange_rate'  => 'float',
     ];
+
+    // ------------------------------------------------------------ currency
+    // subtotal/shipping/tax/discount/total are in the BASE currency.
+    // `currency` + `charged_total` are what the shopper actually pays.
+
+    public function getBaseCurrencyCodeAttribute(): string
+    {
+        return strtoupper($this->base_currency ?: \App\Support\Store::currency());
+    }
+
+    public function getChargeCurrencyAttribute(): string
+    {
+        return strtoupper($this->currency ?: $this->base_currency_code);
+    }
+
+    public function isForeignCurrency(): bool
+    {
+        return $this->charge_currency !== $this->base_currency_code;
+    }
+
+    /** Amount the gateway must collect, in `currency`. */
+    public function chargeAmount(): float
+    {
+        if ($this->charged_total !== null && (float) $this->charged_total > 0) {
+            return (float) $this->charged_total;
+        }
+        return $this->toCharged($this->total);
+    }
+
+    /** Convert one of this order's base amounts at the rate frozen when it was placed. */
+    public function toCharged($baseAmount): float
+    {
+        $rate = (float) ($this->exchange_rate ?: 1);
+        return round((float) $baseAmount / ($rate > 0 ? $rate : 1), 2);
+    }
+
+    /** Shopper-facing amount (in the currency they paid in). */
+    public function money($baseAmount): string
+    {
+        if ($this->isForeignCurrency() && (float) $baseAmount === (float) $this->total) {
+            return \App\Support\Store::format($this->chargeAmount(), $this->charge_currency);
+        }
+        return \App\Support\Store::format($this->toCharged($baseAmount), $this->charge_currency);
+    }
+
+    /** Admin-facing amount (always the base currency). */
+    public function baseMoney($baseAmount): string
+    {
+        return \App\Support\Store::format($baseAmount, $this->base_currency_code);
+    }
 
     protected static function booted(): void
     {

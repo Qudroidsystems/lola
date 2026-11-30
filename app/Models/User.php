@@ -22,13 +22,19 @@ class User extends Authenticatable
     use HasApiTokens, HasFactory, HasRoles, Notifiable, Billable;
 
     /**
+     * Roles & permissions always live on the "web" guard, even when the user is
+     * signed in through the separate "admin" guard.
+     */
+    protected $guard_name = 'web';
+
+    /**
      * The attributes that are mass assignable.
      *
      * @var string[]
      */
 
     protected $fillable = [
-        'name', 'email', 'password', 'role', 'phone', 'avatar', 'google_id', 'is_active', 'last_login_at',
+        'name', 'email', 'password', 'role', 'phone', 'avatar', 'google_id', 'is_active', 'last_login_at', 'last_login_ip',
         'email_verified_at',
     ];
 
@@ -68,6 +74,17 @@ class User extends Authenticatable
         return $this->roles->pluck('name')->diff(self::CUSTOMER_ROLES)->isNotEmpty();
     }
 
+    /** "Admin" or "Customer" — shown wherever we need to say who is signed in. */
+    public function getAccountTypeAttribute(): string
+    {
+        return $this->isStaff() ? 'Admin' : 'Customer';
+    }
+
+    public function loginActivities(): HasMany
+    {
+        return $this->hasMany(LoginActivity::class)->latest('id');
+    }
+
     public function isAdmin()
     {
         return $this->isStaff();
@@ -83,10 +100,7 @@ class User extends Authenticatable
         if (!$this->avatar || $this->avatar === 'unnamed.png') {
             return null;
         }
-        if (preg_match('#^https?://#', $this->avatar)) {
-            return $this->avatar;
-        }
-        return asset('storage/' . ltrim(str_replace('storage/', '', $this->avatar), '/'));
+        return \App\Support\Uploads::url($this->avatar);
     }
 
     public function getInitialsAttribute(): string

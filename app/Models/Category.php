@@ -91,11 +91,7 @@ class Category extends Model
     /** Public URL of the cover image (uploads may be stored with or without the "storage/" prefix). */
     public function getImageUrlAttribute(): string
     {
-        $path = $this->cover->path ?? null;
-        if ($path && !str_starts_with($path, 'storage/') && !preg_match('#^https?://#', $path)) {
-            $path = 'storage/' . ltrim($path, '/');
-        }
-        return product_image($path);
+        return product_image($this->cover->path ?? null);
     }
 
     // Add featured scope

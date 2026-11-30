@@ -1,3 +1,51 @@
+# Update — separate admin/customer sign-ins, multi-currency, uploads (30 Nov 2026)
+
+## Run once after pulling (on your Mac and on the live server)
+
+```bash
+php artisan migrate            # adds login_activities + currency columns on orders/payments (no data removed)
+php artisan lola:sync-uploads  # copies any images from storage/app/public into public/storage, checks it's writable
+php artisan optimize:clear
+```
+On XAMPP use `/Applications/XAMPP/bin/php artisan …`.
+
+**After deploying, everyone has to sign in again once** (the admin now has its own sign-in).
+
+## Sign-ins: admin and customers are now completely separate
+- Two separate sign-ins: customers use **/login** (or Google), staff use **/admin/login**. Each has its own session,
+  so you can be signed in to the admin and to the shop as a customer in the same browser, and signing out of one
+  doesn't sign you out of the other.
+- Staff accounts are refused on the shop login and on Google sign-in; customer accounts are refused on the admin login.
+  (Use a separate email if a staff member also wants to shop.)
+- **Login activity** (Staff & access → Login activity): every sign-in, wrong password, refused attempt and sign-out,
+  marked *Admin · role* or *Customer*, with password/Google, device and IP.
+- The admin header shows "Admin account · email"; the shop shows "Signed in as customer". Staff browsing the shop see a dark
+  bar saying they are signed in to the admin.
+- Google sign-up/sign-in for customers still needs the Google client ID/secret in **Store settings → Google sign-in**.
+
+## Currency
+- **Store settings → Currency**: the *base currency* (₦ NGN) is what you enter prices, delivery fees and reports in.
+- Tick extra currencies (USD, GBP, EUR, CAD …), type the rate ("1 USD = 1550 NGN") or press **Fill in today's rates**,
+  optionally add a % buffer, and Save. Shoppers then get a currency switcher in the header, see converted prices,
+  and pay in that currency (Stripe for all; Paystack only for NGN, GHS, ZAR, KES, USD).
+- Orders store the base amounts (so reports add up) plus the currency, rate and amount the customer actually paid.
+  Changing a rate later never changes an existing order.
+- Changing the base currency does **not** convert product prices.
+
+## Uploads
+- Uploads now go straight into `public/storage` (the folder the site serves). Before, they went to `storage/app/public`
+  and only showed up if a `storage:link` symlink existed — on this project `public/storage` was a copied folder, so new
+  uploads didn't appear.
+- Large phone photos are rotated upright and resized to 1600px; file names are cleaned; JPG/PNG/WebP/GIF accepted;
+  clear messages for too-big files and iPhone HEIC photos, checked in the browser before uploading.
+- `public/.user.ini` raises PHP upload limits on cPanel (20 MB per file, 100 MB per save).
+- If the live site's web root is not `lola/public` (e.g. files copied into `public_html`), add
+  `PUBLIC_UPLOADS_PATH=/home/<user>/public_html/storage` to the server's `.env`.
+- The per-request auth logger (`DebugAuth`) was removed — it was writing a line to `storage/logs/laravel.log`
+  on every page view (the log was ~99 MB). You can empty that file.
+
+---
+
 # Lola store upgrade — setup notes
 
 ## 1. Run once after pulling these changes

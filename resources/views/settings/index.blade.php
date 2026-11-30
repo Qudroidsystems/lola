@@ -39,15 +39,54 @@
                 <div class="cb-card-header"><h5><i class="ri-money-dollar-circle-line"></i> Currency, shipping &amp; tax</h5></div>
                 <div class="cb-card-body row g-3">
                     <div class="col-md-8">
-                        <label class="form-label fw-semibold">Currency</label>
-                        <select name="currency" class="form-select">
+                        <label class="form-label fw-semibold">Base currency</label>
+                        <select name="currency" class="form-select" id="baseCurrency" data-current="{{ $s['currency'] }}">
                             @foreach($currencies as $code => $c)
-                                <option value="{{ $code }}" @selected(old('currency', $s['currency']) === $code)>{{ $code }} — {{ $c['name'] }} ({{ $c['symbol'] }}){{ in_array($code, $paystackCurrencies) ? '' : ' · not on Paystack' }}</option>
+                                <option value="{{ $code }}" @selected(old('currency', $s['currency']) === $code)>{{ $code }} — {{ $c['name'] }} ({{ trim($c['symbol']) }}){{ in_array($code, $paystackCurrencies) ? '' : ' · not on Paystack' }}</option>
                             @endforeach
                         </select>
-                        <div class="form-text">Applies to new orders. Existing orders keep the currency they were placed in.</div>
+                        <div class="form-text">The currency you enter product prices, delivery fees and reports in. Changing it does <b>not</b> convert prices you've already entered.</div>
                     </div>
                     <div class="col-md-4"><label class="form-label fw-semibold">Symbol override</label><input name="currency_symbol" class="form-control" maxlength="8" value="{{ old('currency_symbol', $s['currency_symbol']) }}" placeholder="auto"></div>
+
+                    <div class="col-12">
+                        <div class="border rounded-3 p-3">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-2">
+                                <div>
+                                    <div class="fw-semibold">Other currencies shoppers can pay in</div>
+                                    <div class="small text-muted">Tick a currency and enter its rate. Shoppers then get a currency switcher in the shop header, see converted prices, and are charged in the currency they chose. Leave all unticked to sell in {{ $s['currency'] }} only.</div>
+                                </div>
+                                <button type="submit" form="ratesForm" class="btn btn-sm btn-outline-primary text-nowrap"><i class="ri-refresh-line"></i> Fill in today's rates</button>
+                            </div>
+                            @if($ratesUpdatedAt)<div class="small text-muted mb-2">Rates last fetched {{ \Illuminate\Support\Carbon::parse($ratesUpdatedAt)->diffForHumans() }}.</div>@endif
+                            <div class="row g-2">
+                                @foreach($currencies as $code => $c)
+                                    @continue($code === $s['currency'])
+                                    <div class="col-md-6 col-xl-4">
+                                        <div class="input-group input-group-sm">
+                                            <span class="input-group-text" style="min-width:92px">
+                                                <input class="form-check-input mt-0 me-2" type="checkbox" name="enabled_currencies[]" value="{{ $code }}" id="cur_{{ $code }}" @checked(in_array($code, old('enabled_currencies', $enabledCurrencies)))>
+                                                <label for="cur_{{ $code }}" class="mb-0">1 {{ $code }} =</label>
+                                            </span>
+                                            <input type="number" step="any" min="0" name="currency_rates[{{ $code }}]" class="form-control" value="{{ old('currency_rates.' . $code, $rates[$code] ?? '') }}" placeholder="rate">
+                                            <span class="input-group-text">{{ $s['currency'] }}</span>
+                                        </div>
+                                        @unless(in_array($code, $paystackCurrencies))<div class="small text-muted ms-1">Card (Stripe) only — Paystack can't charge {{ $code }}</div>@endunless
+                                    </div>
+                                @endforeach
+                            </div>
+                            <div class="row g-2 mt-2 align-items-center">
+                                <div class="col-md-4">
+                                    <div class="input-group input-group-sm">
+                                        <span class="input-group-text">Add to converted prices</span>
+                                        <input type="number" step="0.01" min="0" max="50" name="currency_markup" class="form-control" value="{{ old('currency_markup', $s['currency_markup'] ?? 0) }}">
+                                        <span class="input-group-text">%</span>
+                                    </div>
+                                </div>
+                                <div class="col-md-8 small text-muted">Optional buffer for exchange-rate movements and conversion fees. 0 = convert at the exact rate. Orders always keep the rate they were placed at.</div>
+                            </div>
+                        </div>
+                    </div>
                     <div class="col-md-4"><label class="form-label fw-semibold">Flat shipping fee</label><input type="number" step="0.01" min="0" name="shipping_fee" class="form-control" value="{{ old('shipping_fee', $s['shipping_fee'] ?? 0) }}"></div>
                     <div class="col-md-4"><label class="form-label fw-semibold">Free shipping from</label><input type="number" step="0.01" min="0" name="free_shipping_threshold" class="form-control" value="{{ old('free_shipping_threshold', $s['free_shipping_threshold'] ?? 0) }}"><div class="form-text">0 = never free</div></div>
                     <div class="col-md-4"><label class="form-label fw-semibold">Tax / VAT %</label><input type="number" step="0.01" min="0" max="100" name="tax_rate" class="form-control" value="{{ old('tax_rate', $s['tax_rate'] ?? 0) }}"></div>
@@ -106,4 +145,16 @@
         <button class="btn btn-primary btn-lg px-4"><i class="ri-save-3-line me-1"></i> Save settings</button>
     </div>
 </form>
+<form id="ratesForm" method="POST" action="{{ route('settings.rates.refresh') }}" class="d-none">@csrf</form>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var sel = document.getElementById('baseCurrency');
+    if (!sel) return;
+    sel.closest('form').addEventListener('submit', function (e) {
+        if (sel.value !== sel.dataset.current && !confirm('Change the base currency from ' + sel.dataset.current + ' to ' + sel.value + '?\n\nProduct prices and delivery fees will NOT be converted — a price of 50,000 stays 50,000. Exchange rates will be cleared.')) {
+            e.preventDefault();
+        }
+    });
+});
+</script>
 @endsection

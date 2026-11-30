@@ -42,9 +42,9 @@
 
                         <h6>Price ({{ \App\Support\Store::symbol() }})</h6>
                         <div class="d-flex gap-2 align-items-center">
-                            <input type="number" min="0" name="min" class="form-control form-control-sm" placeholder="{{ (int) ($priceRange->lo ?? 0) }}" value="{{ request('min') }}">
+                            <input type="number" min="0" name="min" class="form-control form-control-sm" placeholder="{{ (int) \App\Support\Store::convert($priceRange->lo ?? 0) }}" value="{{ request('min') }}">
                             <span class="text-muted">–</span>
-                            <input type="number" min="0" name="max" class="form-control form-control-sm" placeholder="{{ (int) ceil($priceRange->hi ?? 0) }}" value="{{ request('max') }}">
+                            <input type="number" min="0" name="max" class="form-control form-control-sm" placeholder="{{ (int) ceil(\App\Support\Store::convert($priceRange->hi ?? 0)) }}" value="{{ request('max') }}">
                         </div>
 
                         <h6>Availability</h6>

@@ -3,3 +3,6 @@ storage
 
 # Ignore environment file
 .env
+
+# Claude scratch files
+_claude_tmp/

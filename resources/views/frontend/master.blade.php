@@ -21,9 +21,22 @@
 <body>
 @php
     $nav = \App\Models\Category::where('status', 'published')->orderByDesc('is_featured')->orderBy('name')->take(6)->get(['id', 'name', 'slug']);
-    $user = auth()->user();
+    $user = auth('web')->user();
     $wishCount = $user ? $user->wishlistItems()->count() : 0;
+    $staffUser = auth('admin')->user();
+    $shopCurrencies = \App\Support\Store::enabledCurrencies();
+    $shopCurrency = \App\Support\Store::displayCurrency();
 @endphp
+
+@if($staffUser)
+    {{-- Staff browsing the shop: make it obvious they are NOT signed in as a customer here. --}}
+    <div style="background:#1e293b;color:#e2e8f0;font-size:.8rem" class="py-1">
+        <div class="container d-flex justify-content-between align-items-center gap-2">
+            <span><i class="ri-shield-user-line"></i> Signed in to the <b>admin</b> as {{ $staffUser->name }} ({{ $staffUser->roles->first()->name ?? 'Staff' }}). You're viewing the shop {{ $user ? 'as customer ' . $user->email : 'as a guest' }}.</span>
+            <a href="{{ route('dashboard') }}" class="text-white fw-semibold text-decoration-underline text-nowrap">Back to dashboard</a>
+        </div>
+    </div>
+@endif
 
 <div class="announce">
     <div class="container d-flex justify-content-center justify-content-md-between align-items-center gap-3">
@@ -59,18 +72,30 @@
                 <a href="{{ route('about') }}" class="{{ request()->routeIs('about') ? 'active' : '' }}">Our story</a>
             </nav>
             <div class="ms-auto d-flex align-items-center gap-1">
+                @if(count($shopCurrencies) > 1)
+                    <div class="dropdown">
+                        <button class="icon-btn px-2 fw-semibold small" style="width:auto" data-bs-toggle="dropdown" aria-label="Currency" title="Change currency">{{ trim(\App\Support\Store::symbolFor($shopCurrency)) }} {{ $shopCurrency }}</button>
+                        <div class="dropdown-menu dropdown-menu-end shadow border-0 rounded-4 p-2">
+                            <div class="px-3 py-1 small text-muted">Show prices in</div>
+                            @foreach($shopCurrencies as $code)
+                                <form method="POST" action="{{ route('currency.switch') }}">@csrf<input type="hidden" name="currency" value="{{ $code }}">
+                                    <button class="dropdown-item rounded-3 d-flex justify-content-between gap-3 {{ $code === $shopCurrency ? 'active' : '' }}"><span>{{ \App\Support\Store::CURRENCIES[$code]['name'] ?? $code }}</span><span class="text-muted">{{ trim(\App\Support\Store::symbolFor($code)) }}</span></button>
+                                </form>
+                            @endforeach
+                        </div>
+                    </div>
+                @endif
                 <button class="icon-btn" type="button" data-bs-toggle="collapse" data-bs-target="#searchBar" aria-label="Search"><i class="ri-search-line"></i></button>
-                @auth
+                @auth('web')
                     <a href="{{ route('wishlist.index') }}" class="icon-btn position-relative d-none d-sm-inline-flex" aria-label="Wishlist"><i class="ri-heart-3-line"></i><span class="bubble js-wish-count {{ $wishCount ? '' : 'd-none' }}">{{ $wishCount }}</span></a>
                     <div class="dropdown">
                         <button class="icon-btn" data-bs-toggle="dropdown" aria-label="Account">
                             @if($user->avatar_url)<img src="{{ $user->avatar_url }}" class="rounded-circle" width="28" height="28" alt="">@else<i class="ri-user-3-line"></i>@endif
                         </button>
                         <div class="dropdown-menu dropdown-menu-end shadow border-0 rounded-4 p-2">
-                            <div class="px-3 py-2 small text-muted">Hi, {{ \Illuminate\Support\Str::before($user->name, ' ') }}</div>
-                            @if($user->isStaff())<a class="dropdown-item rounded-3" href="{{ route('dashboard') }}"><i class="ri-dashboard-line me-2"></i>Admin dashboard</a>@endif
-                            <a class="dropdown-item rounded-3" href="{{ route('account', $user->isStaff() ? ['shop' => 1] : []) }}"><i class="ri-user-line me-2"></i>My account</a>
-                            <a class="dropdown-item rounded-3" href="{{ route('account', $user->isStaff() ? ['shop' => 1] : []) }}#orders"><i class="ri-shopping-bag-line me-2"></i>My orders</a>
+                            <div class="px-3 py-2 small"><div class="text-muted">Signed in as customer</div><div class="fw-semibold text-truncate" style="max-width:220px">{{ $user->name }}</div><div class="text-muted text-truncate" style="max-width:220px">{{ $user->email }}</div></div>
+                            <a class="dropdown-item rounded-3" href="{{ route('account') }}"><i class="ri-user-line me-2"></i>My account</a>
+                            <a class="dropdown-item rounded-3" href="{{ route('account') }}#orders"><i class="ri-shopping-bag-line me-2"></i>My orders</a>
                             <a class="dropdown-item rounded-3" href="{{ route('wishlist.index') }}"><i class="ri-heart-3-line me-2"></i>Wishlist</a>
                             <div class="dropdown-divider"></div>
                             <form method="POST" action="{{ route('logout') }}">@csrf<button class="dropdown-item rounded-3 text-danger"><i class="ri-logout-box-r-line me-2"></i>Sign out</button></form>
@@ -107,7 +132,7 @@
             <a href="{{ route('shop', ['sale' => 1]) }}" class="text-sale">Sale</a>
             <a href="{{ route('about') }}">Our story</a>
             <hr>
-            @auth
+            @auth('web')
                 <a href="{{ route('account') }}">My account</a>
                 <a href="{{ route('wishlist.index') }}">Wishlist</a>
             @else
@@ -169,7 +194,7 @@
             </div>
             <div class="col-6 col-lg-2">
                 <h6>Account</h6>
-                @auth<a href="{{ route('account') }}">My account</a><a href="{{ route('account') }}#orders">Track an order</a><a href="{{ route('wishlist.index') }}">Wishlist</a>
+                @auth('web')<a href="{{ route('account') }}">My account</a><a href="{{ route('account') }}#orders">Track an order</a><a href="{{ route('wishlist.index') }}">Wishlist</a>
                 @else<a href="{{ route('login') }}">Sign in</a><a href="{{ route('register') }}">Create account</a>@endauth
                 <a href="{{ route('cart.index') }}">Shopping bag</a>
             </div>
@@ -198,7 +223,7 @@
         cartUrl: @json(route('cart.store')),
         cartBase: @json(url('cart')),
         wishlistUrl: @json(route('wishlist.store')),
-        signedIn: @json(auth()->check()),
+        signedIn: @json(auth('web')->check()),
         flash: {!! json_encode(array_filter(['success' => session('success'), 'error' => session('error'), 'info' => session('info') ?? session('status'), 'warning' => session('warning')]), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}
     };
 </script>

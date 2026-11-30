@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\LoginLog;
 use App\Support\Store;
 use GuzzleHttp\Client;
 use Illuminate\Http\Request;
@@ -64,21 +65,31 @@ class GoogleController extends Controller
             return redirect()->route('login')->withErrors(['email' => 'Your Google account email is not verified.']);
         }
 
-        $user = $this->findOrCreateUser($profile);
+        $request->attributes->set('login_method', 'google');
+
+        $existing = $this->findUser($profile);
+        if ($existing && $existing->isStaff()) {
+            // Google sign-in is for shoppers only — it must never open the admin.
+            LoginLog::record('web', 'blocked', $existing, null, 'Staff account tried Google sign-in');
+            return redirect()->route('login')->withErrors(['email' => 'That Google account belongs to a staff member. Staff sign in on the admin login page with email and password.']);
+        }
+
+        $isNew = !$existing;
+        $user = $existing ? $this->linkGoogle($existing, $profile) : $this->createUser($profile);
 
         if (isset($user->is_active) && !$user->is_active) {
+            LoginLog::record('web', 'blocked', $user, null, 'Account deactivated');
             return redirect()->route('login')->withErrors(['email' => 'Your account has been deactivated. Please contact us.']);
         }
 
-        Auth::login($user, true);
+        Auth::guard('web')->login($user, true);
         $request->session()->regenerate();
 
-        return $user->isStaff()
-            ? redirect()->intended(route('dashboard'))
-            : redirect()->intended(route('account'))->with('success', 'Welcome, ' . $user->name . '!');
+        return redirect()->intended(route('account'))
+            ->with('success', $isNew ? 'Welcome to ' . Store::name() . ', ' . $user->name . '! Your account is ready.' : 'Welcome back, ' . $user->name . '!');
     }
 
-    private function fetchProfile(string $code): array
+    protected function fetchProfile(string $code): array
     {
         $http = new Client(['timeout' => 15]);
 
@@ -101,21 +112,25 @@ class GoogleController extends Controller
         ])->getBody(), true) ?: [];
     }
 
-    private function findOrCreateUser(array $profile): User
+    private function findUser(array $profile): ?User
+    {
+        return User::where('google_id', $profile['sub'])->first()
+            ?? User::where('email', strtolower($profile['email']))->first();
+    }
+
+    private function linkGoogle(User $user, array $profile): User
+    {
+        $user->forceFill(array_filter([
+            'google_id'         => $user->google_id ?: $profile['sub'],
+            'email_verified_at' => $user->email_verified_at ?: now(),
+            'avatar'            => $user->avatar && $user->avatar !== 'unnamed.png' ? null : ($profile['picture'] ?? null),
+        ]))->save();
+        return $user;
+    }
+
+    private function createUser(array $profile): User
     {
         $email = strtolower($profile['email']);
-
-        $user = User::where('google_id', $profile['sub'])->first()
-            ?? User::where('email', $email)->first();
-
-        if ($user) {
-            $user->forceFill(array_filter([
-                'google_id'         => $user->google_id ?: $profile['sub'],
-                'email_verified_at' => $user->email_verified_at ?: now(),
-                'avatar'            => $user->avatar && $user->avatar !== 'unnamed.png' ? null : ($profile['picture'] ?? null),
-            ]))->save();
-            return $user;
-        }
 
         return User::create([
             'name'              => $profile['name'] ?? Str::before($email, '@'),

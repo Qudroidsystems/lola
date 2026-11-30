@@ -17,14 +17,14 @@ class RegisterController extends Controller
 {
     use RegistersUsers;
 
-    public function __construct()
-    {
-        $this->middleware('guest');
-    }
-
     public function showRegistrationForm()
     {
         return view('auth.customer.register');
+    }
+
+    protected function guard()
+    {
+        return \Illuminate\Support\Facades\Auth::guard('web');
     }
 
     protected function redirectTo()

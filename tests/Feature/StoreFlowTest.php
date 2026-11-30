@@ -11,7 +11,8 @@ use App\Services\CartService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
-use Spatie\Permission\Models\Role;
+use App\Models\Permission;
+use App\Models\Role;
 use Tests\TestCase;
 
 class StoreFlowTest extends TestCase
@@ -56,7 +57,7 @@ class StoreFlowTest extends TestCase
             ->assertSessionHasErrors('email');
         $this->assertGuest();
 
-        $this->actingAs($this->customer)->get('/dashboard')->assertRedirect(route('account'));
+        $this->actingAs($this->customer)->get('/dashboard')->assertRedirect('/admin/login');
     }
 
     public function test_login_redirects_by_role(): void
@@ -117,7 +118,7 @@ class StoreFlowTest extends TestCase
             'name' => 'Chi', 'email' => 'chi@test.com', 'phone' => '0800', 'address' => 'a', 'city' => 'b', 'state' => 'c',
         ], 'bank_transfer');
 
-        $this->actingAs($this->admin);
+        $this->actingAs($this->admin, 'admin');
         $this->patch(route('orders.payment', $order), ['payment_status' => 'paid', 'reference' => 'BANK-1'])->assertSessionHas('success');
         $order->refresh();
         $this->assertTrue($order->isPaid());
@@ -139,15 +140,15 @@ class StoreFlowTest extends TestCase
 
     public function test_admin_pages_render(): void
     {
-        $this->actingAs($this->admin);
-        foreach (['/product', '/product/create', '/category', '/brand', '/tag', '/unit', '/variant', '/store', '/users', '/roles', '/roles/1', '/permissions', '/overview/1', '/pos', '/stocks', '/orders/export', '/sales/export', '/transactions/export'] as $url) {
+        $this->actingAs($this->admin, 'admin');
+        foreach (['/product', '/product/create', '/category', '/brand', '/tag', '/unit', '/variant', '/store', '/users', '/roles', '/roles/1', '/adduser/1', '/permissions', '/overview/1', '/users/1', '/user/settings/1', '/users/staff/template?rows=5&role=Super+Admin', '/pos', '/stocks', '/orders/export', '/sales/export', '/transactions/export'] as $url) {
             $r = $this->get($url); $this->assertSame(200, $r->getStatusCode(), $url . " => " . $r->getStatusCode() . " " . substr(strip_tags((string) (isset($r->baseResponse->exception) ? $r->baseResponse->exception->getMessage() : "")), 0, 300));
         }
     }
 
     public function test_pos_sale_is_paid_and_reduces_stock(): void
     {
-        $this->actingAs($this->admin)->postJson('/pos', [
+        $this->actingAs($this->admin, 'admin')->postJson('/pos', [
             'items' => [['product_id' => $this->product->id, 'quantity' => 2]], 'channel' => 'cash', 'discount' => 1000,
         ])->assertOk()->assertJson(['success' => true]);
         $order = Order::first();
@@ -204,7 +205,7 @@ class StoreFlowTest extends TestCase
     public function test_admin_can_create_and_edit_products_and_categories(): void
     {
         \Illuminate\Support\Facades\Storage::fake('public');
-        $this->actingAs($this->admin);
+        $this->actingAs($this->admin, 'admin');
         $cat = Category::first();
 
         $this->post(route('category.store'), ['name' => 'Earrings', 'status' => 'published', 'is_featured' => 1, 'avatar' => \Illuminate\Http\UploadedFile::fake()->image('c.jpg')])
@@ -258,7 +259,7 @@ class StoreFlowTest extends TestCase
 
     public function test_product_delete_archives_when_ordered_and_removes_otherwise(): void
     {
-        $this->actingAs($this->admin);
+        $this->actingAs($this->admin, 'admin');
         $fresh = Product::create(['name' => 'Never Sold', 'sku' => 'NS-1', 'status' => 'published', 'stock' => 2, 'stock_alert' => 1, 'base_price' => 100]);
         $this->deleteJson(route('product.destroy', $fresh))->assertJson(['success' => true, 'archived' => false]);
         $this->assertNull(Product::withTrashed()->find($fresh->id));
@@ -268,7 +269,7 @@ class StoreFlowTest extends TestCase
         $order = app(\App\Services\OrderService::class)->placeFromCart($this->customer, ['name' => 'C', 'email' => 'c@t.com', 'phone' => '1', 'address' => 'a', 'city' => 'b', 'state' => 'c'], 'cod');
         $this->postJson('/wishlist', ['product_id' => $this->product->id]);
 
-        $this->actingAs($this->admin);
+        $this->actingAs($this->admin, 'admin');
         $this->deleteJson(route('product.destroy', $this->product))->assertJson(['success' => true, 'archived' => true]);
         $this->assertSoftDeleted('products', ['id' => $this->product->id]);
         $this->assertSame(0, \App\Models\WishlistItem::count());
@@ -289,7 +290,7 @@ class StoreFlowTest extends TestCase
         $assistant = User::create(['name' => 'Sam Sales', 'email' => 'sam@test.com', 'password' => Hash::make('secret123')]);
         $assistant->assignRole('Sales Assistant');
 
-        $this->actingAs($assistant);
+        $this->actingAs($assistant, 'admin');
         $this->get('/dashboard')->assertOk()->assertDontSee('Store settings');
         $this->get('/orders')->assertOk();
         $this->get('/pos')->assertOk();
@@ -300,20 +301,82 @@ class StoreFlowTest extends TestCase
         $this->get('/product/create')->assertForbidden();
         $this->deleteJson(route('product.destroy', $this->product))->assertForbidden();
         $this->get('/overview/' . $assistant->id)->assertOk();
-        $this->put('/profile', ['name' => 'Sam S', 'email' => 'sam@test.com'])->assertSessionHas('success');
+        $this->get('/user/settings/' . $assistant->id)->assertOk();
+        $this->get('/user/settings/' . $this->admin->id)->assertForbidden();
+        $this->post('/profile/update-info', ['id' => $assistant->id, 'fname' => 'Sam', 'lname' => 'S'])->assertSessionHas('success');
+        $this->assertSame('Sam S', $assistant->fresh()->name);
+        $this->postJson('/profile/update-password', ['userid' => $assistant->id, 'current_password' => 'wrong', 'password' => 'newpass123', 'password_confirmation' => 'newpass123'])->assertStatus(422);
+        $this->postJson('/profile/update-password', ['userid' => $assistant->id, 'current_password' => 'secret123', 'password' => 'newpass123', 'password_confirmation' => 'newpass123'])->assertOk()->assertJson(['success' => true]);
+        $this->assertTrue(Hash::check('newpass123', $assistant->fresh()->password));
+        $this->postJson('/profile/update-email', ['userid' => $assistant->id, 'emailaddress' => 'sam2@test.com', 'emailaddress_confirmation' => 'sam2@test.com'])->assertOk();
+        $this->assertSame('sam2@test.com', $assistant->fresh()->email);
 
         // An Admin (not Super Admin) can manage staff but cannot create or change Super Admins
         $boss = User::create(['name' => 'Ade Admin', 'email' => 'ade@test.com', 'password' => Hash::make('secret123')]);
-        Role::firstOrCreate(['name' => 'Admin']);
+        Role::firstOrCreate(['name' => 'Admin'])->syncPermissions(Permission::all());
         $boss->assignRole('Admin');
-        $boss->givePermissionTo(\Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'user-create']), \Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'user-edit']), \Spatie\Permission\Models\Permission::firstOrCreate(['name' => 'user-list']));
-        $this->actingAs($boss);
-        $this->post('/users', ['name' => 'X', 'email' => 'x@test.com', 'password' => 'abc12345', 'password_confirmation' => 'abc12345', 'roles' => ['Super Admin']])->assertSessionHas('error');
+        $this->actingAs($boss, 'admin');
+        $this->postJson('/users', ['name' => 'X', 'email' => 'x@test.com', 'password' => 'abc12345', 'password_confirmation' => 'abc12345', 'roles' => ['Super Admin']])->assertStatus(403);
         $this->assertDatabaseMissing('users', ['email' => 'x@test.com']);
-        $this->put('/users/' . $this->admin->id, ['name' => 'Hacked', 'email' => 'admin@test.com'])->assertSessionHas('error');
+        $this->putJson('/users/' . $this->admin->id, ['name' => 'Hacked', 'email' => 'admin@test.com', 'roles' => ['Admin']])->assertStatus(403);
         $this->assertSame('Ada Admin', $this->admin->fresh()->name);
-        $this->post('/users', ['name' => 'New Staff', 'email' => 'ns@test.com', 'password' => 'abc12345', 'password_confirmation' => 'abc12345', 'roles' => ['Sales Assistant']])->assertSessionHas('success');
-        $this->assertTrue(User::where('email', 'ns@test.com')->first()->hasRole('Sales Assistant'));
+        $this->deleteJson('/users/' . $this->admin->id)->assertStatus(403);
+        $this->postJson('/users', ['name' => 'New Staff', 'email' => 'ns@test.com', 'password' => 'abc12345', 'password_confirmation' => 'abc12345', 'roles' => ['Sales Assistant']])
+            ->assertCreated()->assertJsonPath('user.email', 'ns@test.com');
+        $ns = User::where('email', 'ns@test.com')->first();
+        $this->assertTrue($ns->hasRole('Sales Assistant'));
+        $this->assertTrue($ns->isStaff());
+        $this->putJson('/users/' . $ns->id, ['name' => 'New Staff', 'email' => 'ns@test.com', 'roles' => ['Store Manager'], 'is_active' => 0])->assertOk();
+        $this->assertTrue($ns->fresh()->hasRole('Store Manager'));
+        $this->assertFalse((bool) $ns->fresh()->is_active);
+        $this->get('/users')->assertOk()->assertSee('New Staff');
+        $this->deleteJson('/users/' . $boss->id)->assertStatus(422); // not yourself
+        $this->deleteJson('/users/' . $ns->id)->assertOk();
+        $this->assertDatabaseMissing('users', ['email' => 'ns@test.com']);
+
+        // Role membership: add, remove, bulk remove; Super Admin role is protected
+        $manager = Role::findByName('Store Manager');
+        $this->get('/roles/' . $manager->id)->assertOk()->assertSee('Store Manager');
+        $this->post('/updateuserrole', ['roleid' => $manager->id, 'users' => [$assistant->id, $this->customer->id]])->assertRedirect()->assertSessionHas('success');
+        $this->assertTrue($assistant->fresh()->hasRole('Store Manager'));
+        $this->assertTrue($this->customer->fresh()->isStaff()); // shopper given a staff role becomes staff
+        $this->deleteJson(route('roles.removeuserrole', [$assistant->id, $manager->id]))->assertOk()->assertJson(['success' => true]);
+        $this->assertFalse($assistant->fresh()->hasRole('Store Manager'));
+        $this->postJson('/roles/bulk-remove-users', ['role_id' => $manager->id, 'selected_users' => [$this->customer->id]])->assertOk()->assertJson(['removed_count' => 1]);
+        $this->getJson('/roles/' . $manager->id . '/users')->assertOk()->assertJson(['success' => true, 'total' => 0]);
+        $super = Role::findByName('Super Admin');
+        $this->post('/updateuserrole', ['roleid' => $super->id, 'users' => [$assistant->id]])->assertSessionHas('error');
+        $this->assertFalse($assistant->fresh()->hasRole('Super Admin'));
+        $this->deleteJson(route('roles.removeuserrole', [$this->admin->id, $super->id]))->assertStatus(403);
+        $this->deleteJson('/roles/' . $super->id)->assertStatus(422);
+    }
+
+    public function test_super_admin_manages_roles_and_imports_staff(): void
+    {
+        $this->artisan('migrate');
+        $this->actingAs($this->admin, 'admin');
+        $perms = Permission::whereIn('name', ['View orders', 'Use point of sale'])->pluck('id')->all();
+        $this->post('/roles', ['name' => 'Cashier', 'badge' => 'badge bg-warning', 'permission' => $perms])->assertRedirect();
+        $cashier = Role::findByName('Cashier');
+        $this->assertEqualsCanonicalizing(['View orders', 'Use point of sale'], $cashier->permissions->pluck('name')->all());
+        $viewOrders = Permission::findByName('View orders')->id;
+        $this->put('/roles/' . $cashier->id, ['name' => 'Till Operator', 'badge' => 'badge bg-info', 'permission' => [$viewOrders]])->assertRedirect();
+        $this->assertSame(['View orders'], $cashier->fresh()->permissions->pluck('name')->all());
+        $this->post('/roles', ['name' => 'Empty', 'permission' => []])->assertSessionHasErrors('permission');
+        $this->get('/roles')->assertOk()->assertSee('Till Operator');
+        $this->get('/permissions')->assertOk()->assertSee('Use point of sale');
+        $this->deleteJson('/roles/' . $cashier->id)->assertOk();
+        $this->assertDatabaseMissing('roles', ['name' => 'Till Operator']);
+
+        // Staff import from a spreadsheet
+        $csv = "Name,Email,Role,Password\nImported One,imp1@test.com,Sales Assistant,pass12345\nBad Role,imp2@test.com,Nope,pass12345\nShort Pw,imp3@test.com,Sales Assistant,abc\n";
+        $file = \Illuminate\Http\UploadedFile::fake()->createWithContent('staff.csv', $csv);
+        $this->post('/users/staff/import', ['filesheet' => $file], ['Accept' => 'application/json'])->assertOk()->assertJson(['success' => true, 'created_count' => 1]);
+        $imp = User::where('email', 'imp1@test.com')->first();
+        $this->assertNotNull($imp);
+        $this->assertTrue($imp->hasRole('Sales Assistant'));
+        $this->assertDatabaseMissing('users', ['email' => 'imp2@test.com']);
+        $this->assertDatabaseMissing('users', ['email' => 'imp3@test.com']);
     }
 
     public function test_storefront_pages_render(): void

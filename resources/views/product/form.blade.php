@@ -54,9 +54,9 @@
                             <label class="d-block border rounded-3 p-2 text-center" style="cursor:pointer;border-style:dashed!important">
                                 <img id="thumbPreview" src="{{ $product->exists ? $product->image_url : asset('admin-theme/images/placeholder.svg') }}" class="img-fluid rounded-3" style="aspect-ratio:1;object-fit:cover;width:100%" alt="">
                                 <span class="small text-muted d-block mt-2"><i class="ri-upload-2-line"></i> Click to {{ $product->exists ? 'replace' : 'upload' }}</span>
-                                <input type="file" name="thumbnail" accept="image/*" class="d-none" onchange="previewThumb(this)" {{ $product->exists ? '' : 'required' }}>
+                                <input type="file" name="thumbnail" accept="image/jpeg,image/png,image/webp,image/gif" class="d-none" onchange="previewThumb(this)" {{ $product->exists ? '' : 'required' }}>
                             </label>
-                            @error('thumbnail')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                            <div class="text-danger small mt-1" id="thumbError">@error('thumbnail'){{ $message }}@enderror</div>
                         </div>
                         <div class="col-md-8">
                             <label class="form-label fw-semibold">Gallery</label>
@@ -71,10 +71,13 @@
                                 </div>
                                 <p class="small text-muted">Tick an image to remove it when you save.</p>
                             @endif
-                            <input type="file" name="images[]" accept="image/*" multiple class="form-control" onchange="previewGallery(this)">
-                            <div class="form-text">Up to 10 images, max 8 MB each. New images are added to the gallery.</div>
+                            <input type="file" name="images[]" accept="image/jpeg,image/png,image/webp,image/gif" multiple class="form-control" onchange="previewGallery(this)">
+                            <div class="form-text">Up to 10 images · JPG, PNG, WebP or GIF · max {{ \App\Support\Uploads::maxLabel() }} each. Large photos are resized automatically. New images are added to the gallery.</div>
+                            <div class="text-danger small mt-1" id="galleryError"></div>
                             <div id="galleryPreview" class="d-flex flex-wrap gap-2 mt-2"></div>
                             @error('images.*')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                            @error('images')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
+                            @error('upload')<div class="text-danger small mt-1">{{ $message }}</div>@enderror
                         </div>
                     </div>
                 </div>
@@ -213,15 +216,45 @@
 
 @push('scripts')
 <script>
+var UPLOAD_MAX = {{ \App\Support\Uploads::maxKilobytes() * 1024 }}, UPLOAD_MAX_LABEL = @json(\App\Support\Uploads::maxLabel()),
+    POST_MAX = {{ \App\Support\Uploads::postMaxBytes() }}, UPLOAD_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+// Check photos in the browser first, so nobody waits for an upload that the server will refuse.
+function badUpload(f) {
+    if (UPLOAD_TYPES.indexOf(f.type) === -1) {
+        return /hei[cf]/i.test(f.name + f.type)
+            ? f.name + ' is an iPhone HEIC photo. Please convert it to JPG first (or set Camera → Formats → Most Compatible).'
+            : f.name + ' is not a JPG, PNG, WebP or GIF image.';
+    }
+    if (f.size > UPLOAD_MAX) return f.name + ' is ' + (f.size / 1048576).toFixed(1) + ' MB — the limit is ' + UPLOAD_MAX_LABEL + ' per photo.';
+    return null;
+}
 function previewThumb(input) {
-    if (input.files && input.files[0]) document.getElementById('thumbPreview').src = URL.createObjectURL(input.files[0]);
+    var err = document.getElementById('thumbError'); err.textContent = '';
+    var f = input.files && input.files[0];
+    if (!f) return;
+    var bad = badUpload(f);
+    if (bad) { err.textContent = bad; input.value = ''; return; }
+    document.getElementById('thumbPreview').src = URL.createObjectURL(f);
 }
 function previewGallery(input) {
-    var box = document.getElementById('galleryPreview'); box.innerHTML = '';
-    Array.from(input.files || []).forEach(function (f) {
+    var box = document.getElementById('galleryPreview'), err = document.getElementById('galleryError');
+    box.innerHTML = ''; err.textContent = '';
+    var files = Array.from(input.files || []), problems = files.map(badUpload).filter(Boolean);
+    if (files.length > 10) problems.push('Please choose at most 10 photos at a time.');
+    if (problems.length) { err.innerHTML = problems.join('<br>'); input.value = ''; return; }
+    files.forEach(function (f) {
         var img = document.createElement('img'); img.src = URL.createObjectURL(f); img.className = 'thumb-md'; box.appendChild(img);
     });
 }
+document.getElementById('productForm').addEventListener('submit', function (e) {
+    var total = 0;
+    this.querySelectorAll('input[type=file]').forEach(function (i) { Array.from(i.files || []).forEach(function (f) { total += f.size; }); });
+    if (POST_MAX && total > POST_MAX * 0.95) {
+        e.preventDefault();
+        document.getElementById('galleryError').textContent = 'These photos add up to ' + (total / 1048576).toFixed(1) + ' MB, more than the server accepts in one save (' + (POST_MAX / 1048576).toFixed(0) + ' MB). Save with fewer photos, then add the rest.';
+        document.getElementById('galleryError').scrollIntoView({behavior: 'smooth', block: 'center'});
+    }
+});
 (function () {
     var price = document.getElementById('price'), sale = document.getElementById('sale_price'), hint = document.getElementById('discountHint');
     function upd() {

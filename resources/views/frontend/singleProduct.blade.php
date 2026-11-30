@@ -7,7 +7,7 @@
     <script type="application/ld+json">{!! json_encode([
         '@context' => 'https://schema.org', '@type' => 'Product', 'name' => $product->name, 'sku' => $product->sku,
         'image' => [$product->image_url], 'description' => \Illuminate\Support\Str::limit(strip_tags((string) $product->description), 300),
-        'offers' => ['@type' => 'Offer', 'price' => number_format($product->price, 2, '.', ''), 'priceCurrency' => \App\Support\Store::currency(),
+        'offers' => ['@type' => 'Offer', 'price' => number_format(\App\Support\Store::convert($product->price), 2, '.', ''), 'priceCurrency' => \App\Support\Store::displayCurrency(),
             'availability' => $product->stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock'],
     ], JSON_UNESCAPED_SLASHES | JSON_HEX_TAG) !!}</script>
 @endpush

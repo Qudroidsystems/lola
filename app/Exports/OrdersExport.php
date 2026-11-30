@@ -20,7 +20,7 @@ class OrdersExport implements FromCollection, WithHeadings, WithMapping, ShouldA
 
     public function headings(): array
     {
-        return ['Order', 'Date', 'Customer', 'Email', 'Phone', 'City', 'State', 'Items', 'Subtotal', 'Shipping', 'Tax', 'Total', 'Currency', 'Status', 'Payment status', 'Payment method', 'Paid at'];
+        return ['Order', 'Date', 'Customer', 'Email', 'Phone', 'City', 'State', 'Items', 'Subtotal', 'Shipping', 'Tax', 'Total', 'Paid in', 'Amount paid', 'Status', 'Payment status', 'Payment method', 'Paid at'];
     }
 
     public function map($order): array
@@ -38,7 +38,8 @@ class OrdersExport implements FromCollection, WithHeadings, WithMapping, ShouldA
             (float) $order->shipping,
             (float) $order->tax,
             (float) $order->total,
-            $order->currency,
+            $order->charge_currency,
+            $order->chargeAmount(),
             $order->status_label,
             $order->payment_status_label,
             $order->payment_method_label,

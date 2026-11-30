@@ -37,4 +37,5 @@
 
     <p class="text-center mt-4 mb-0 small">New here? <a href="{{ route('register') }}" class="auth-link">Create an account</a></p>
     <p class="text-center mt-2 mb-0 small"><a href="{{ route('shop') }}" class="text-muted text-decoration-none"><i class="ri-arrow-left-line"></i> Continue shopping</a></p>
+    <p class="text-center mt-3 mb-0 small text-muted">Store staff? <a href="{{ route('admin.login') }}" class="text-muted">Sign in to the admin</a></p>
 @endsection

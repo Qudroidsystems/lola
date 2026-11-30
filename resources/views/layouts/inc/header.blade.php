@@ -734,9 +734,9 @@
 
     <!--begin::Menu item-->
     <div class="menu-item px-5 my-1">
-        <form method="POST" action="{{ route('logout') }}">
+        <form method="POST" action="{{ route('admin.logout') }}">
             @csrf
-        <a class="menu-link px-5" href="{{ route('logout') }}" onclick="event.preventDefault();   this.closest('form').submit();" ><i class="mdi mdi-logout text-muted fs-lg align-middle me-1"></i> <span class="align-middle" data-key="t-logout">Logout</span></a>
+        <a class="menu-link px-5" href="{{ route('admin.logout') }}" onclick="event.preventDefault();   this.closest('form').submit();" ><i class="mdi mdi-logout text-muted fs-lg align-middle me-1"></i> <span class="align-middle" data-key="t-logout">Logout</span></a>
 
         </a>
        </form>

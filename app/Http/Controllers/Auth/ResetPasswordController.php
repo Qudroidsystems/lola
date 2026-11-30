@@ -11,9 +11,17 @@ class ResetPasswordController extends Controller
 {
     use ResetsPasswords;
 
-    public function __construct()
+    /** Staff are signed in to the admin, customers to the shop. */
+    protected function resetPassword($user, $password)
     {
-        $this->middleware('guest');
+        $this->setUserPassword($user, $password);
+        $user->setRememberToken(\Illuminate\Support\Str::random(60));
+        $user->save();
+        event(new \Illuminate\Auth\Events\PasswordReset($user));
+
+        if (!isset($user->is_active) || $user->is_active) {
+            \Illuminate\Support\Facades\Auth::guard($user->isStaff() ? 'admin' : 'web')->login($user);
+        }
     }
 
     public function showResetForm(Request $request)
@@ -38,8 +46,10 @@ class ResetPasswordController extends Controller
 
     public function redirectPath()
     {
-        $user = auth()->user();
-        return $user && $user->isStaff() ? route('dashboard') : route('account');
+        if (\Illuminate\Support\Facades\Auth::guard('admin')->check()) {
+            return route('dashboard');
+        }
+        return \Illuminate\Support\Facades\Auth::guard('web')->check() ? route('account') : route('login');
     }
 
     protected function sendResetResponse(Request $request, $response)

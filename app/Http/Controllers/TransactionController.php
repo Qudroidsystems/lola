@@ -46,12 +46,12 @@ class TransactionController extends Controller
 
         $success = Payment::whereIn('status', ['success', 'paid', 'Paid', 'Success']);
         $stats = [
-            'received'  => (float) (clone $success)->sum('amount'),
+            'received'  => (float) (clone $success)->sum(\DB::raw('COALESCE(base_amount, amount)')),
             'count'     => (clone $success)->count(),
             'pending'   => Payment::where('status', 'pending')->count(),
             'failed'    => Payment::whereIn('status', ['failed', 'abandoned'])->count(),
-            'refunded'  => (float) Payment::where('status', 'refunded')->sum('amount'),
-            'this_month'=> (float) (clone $success)->where('created_at', '>=', now()->startOfMonth())->sum('amount'),
+            'refunded'  => (float) Payment::where('status', 'refunded')->sum(\DB::raw('COALESCE(base_amount, amount)')),
+            'this_month'=> (float) (clone $success)->where('created_at', '>=', now()->startOfMonth())->sum(\DB::raw('COALESCE(base_amount, amount)')),
         ];
         $methods = Order::PAYMENT_METHODS;
 
@@ -70,12 +70,13 @@ class TransactionController extends Controller
             $p->channel,
             (float) $p->amount,
             $p->currency,
+            (float) ($p->base_amount ?? $p->amount),
             $p->status,
             $p->paid_at?->format('Y-m-d H:i'),
         ])->all();
 
         return Excel::download(new RowsExport(
-            ['Date', 'Reference', 'Gateway ID', 'Order', 'Customer', 'Method', 'Channel', 'Amount', 'Currency', 'Status', 'Paid at'],
+            ['Date', 'Reference', 'Gateway ID', 'Order', 'Customer', 'Method', 'Channel', 'Amount', 'Currency', 'Amount (' . \App\Support\Store::currency() . ')', 'Status', 'Paid at'],
             $rows
         ), 'transactions-' . now()->format('Y-m-d') . '.xlsx');
     }

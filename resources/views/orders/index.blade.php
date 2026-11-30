@@ -57,7 +57,7 @@
                         <div class="small text-muted">{{ $order->customer_email }}@if($order->phone) · {{ $order->phone }}@endif</div>
                     </td>
                     <td>{{ $order->items_count }}</td>
-                    <td class="text-end money fw-semibold">{{ money($order->total) }}</td>
+                    <td class="text-end money fw-semibold">{{ money($order->total) }}@if($order->isForeignCurrency())<div class="small text-muted fw-normal">{{ \App\Support\Store::format($order->chargeAmount(), $order->charge_currency) }}</div>@endif</td>
                     <td>
                         <span class="js-pay">@include('layouts.partials.status-pill', ['color' => $order->payment_status_color, 'label' => $order->payment_status_label])</span>
                         <div class="small text-muted mt-1">{{ $order->payment_method_label }}</div>

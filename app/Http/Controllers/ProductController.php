@@ -19,8 +19,7 @@ class ProductController extends Controller
 {
     private function handleUpload($file): ?Upload
     {
-        if ($file && $file->isValid()) {
-            $path = $file->store('uploads', 'public');
+        if ($file && $file->isValid() && ($path = \App\Support\Uploads::image($file, 'uploads'))) {
             return Upload::create([
                 'filename'      => $file->getClientOriginalName(),
                 'path'          => 'storage/' . $path,
@@ -33,9 +32,7 @@ class ProductController extends Controller
 
     private function deleteFile(?string $path): void
     {
-        if ($path) {
-            Storage::disk('public')->delete(preg_replace('#^storage/#', '', $path));
-        }
+        \App\Support\Uploads::delete($path);
     }
 
     public function index(Request $request)
@@ -142,9 +139,9 @@ class ProductController extends Controller
             'meta_title'           => 'nullable|string|max:255',
             'meta_tag_description' => 'nullable|string',
             'meta_tag_keywords'    => 'nullable|string',
-            'thumbnail'            => ($product ? 'nullable' : 'required') . '|image|mimes:jpg,jpeg,png,gif,webp|max:8192',
+            'thumbnail'            => ($product ? 'nullable' : 'required') . '|image|mimes:' . \App\Support\Uploads::IMAGE_MIMES . '|max:' . \App\Support\Uploads::maxKilobytes(),
             'images'               => 'nullable|array|max:10',
-            'images.*'             => 'image|mimes:jpg,jpeg,png,gif,webp|max:8192',
+            'images.*'             => 'image|mimes:' . \App\Support\Uploads::IMAGE_MIMES . '|max:' . \App\Support\Uploads::maxKilobytes(),
             'remove_images'        => 'nullable|array',
             'remove_images.*'      => 'integer',
         ];
@@ -202,7 +199,7 @@ class ProductController extends Controller
 
     public function store(Request $request)
     {
-        $v = $request->validate($this->rules());
+        $v = $request->validate($this->rules(), \App\Support\Uploads::messages('thumbnail', 'images.*'));
 
         $product = DB::transaction(function () use ($v, $request) {
             $attrs = $this->attributes($v, $request);
@@ -222,7 +219,7 @@ class ProductController extends Controller
     public function update(Request $request, string $id)
     {
         $product = Product::findOrFail($id);
-        $v = $request->validate($this->rules($product));
+        $v = $request->validate($this->rules($product), \App\Support\Uploads::messages('thumbnail', 'images.*'));
 
         DB::transaction(function () use ($product, $v, $request) {
             $oldStock = (int) $product->stock;

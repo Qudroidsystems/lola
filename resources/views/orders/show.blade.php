@@ -50,6 +50,9 @@
                         <tr><td colspan="3" class="text-end text-muted">Shipping</td><td class="text-end money">{{ (float) $order->shipping > 0 ? money($order->shipping) : 'Free' }}</td></tr>
                         @if((float) $order->tax > 0)<tr><td colspan="3" class="text-end text-muted">Tax</td><td class="text-end money">{{ money($order->tax) }}</td></tr>@endif
                         <tr><td colspan="3" class="text-end fw-bold">Total</td><td class="text-end money fw-bold fs-5">{{ money($order->total) }}</td></tr>
+                        @if($order->isForeignCurrency())
+                            <tr><td colspan="3" class="text-end text-muted small">Customer paid in {{ $order->charge_currency }}<br><span class="text-muted">Rate: 1 {{ $order->charge_currency }} = {{ $order->baseMoney($order->exchange_rate) }}</span></td><td class="text-end money fw-semibold text-primary">{{ \App\Support\Store::format($order->chargeAmount(), $order->charge_currency) }}</td></tr>
+                        @endif
                     </tfoot>
                 </table>
             </div>

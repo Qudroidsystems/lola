@@ -3,7 +3,8 @@
         <label class="d-block" style="cursor:pointer">
             <img data-preview data-default="{{ asset('admin-theme/images/placeholder.svg') }}" src="{{ asset('admin-theme/images/placeholder.svg') }}" class="img-fluid rounded-3 border" style="aspect-ratio:1;object-fit:cover;width:100%" alt="">
             <span class="small text-muted d-block mt-1"><i class="ri-upload-2-line"></i> Cover image</span>
-            <input type="file" name="avatar" accept="image/*" class="d-none" onchange="this.closest('label').querySelector('img').src = URL.createObjectURL(this.files[0])">
+            <span class="small text-muted d-block">JPG, PNG or WebP · max {{ \App\Support\Uploads::maxLabel() }}</span>
+            <input type="file" name="avatar" accept="image/jpeg,image/png,image/webp,image/gif" class="d-none" onchange="if (window.lolaUpload.check(this)) this.closest('label').querySelector('img').src = URL.createObjectURL(this.files[0])">
         </label>
     </div>
     <div class="col-md-8">

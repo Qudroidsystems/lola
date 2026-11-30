@@ -66,7 +66,7 @@
                     </li>
 
                     <li class="menu-title"><span>Sales</span></li>
-@if($authUser->can('order-list') || $authUser->can('order-edit'))
+@if($authUser->can('View orders') || $authUser->can('Update orders'))
                     <li class="nav-item">
                         <a class="nav-link menu-link {{ $is('orders.*') ? 'active' : '' }}" href="{{ route('orders.index') }}">
                             <i class="ri-shopping-bag-3-line"></i> <span>Orders</span>
@@ -74,21 +74,21 @@
                         </a>
                     </li>
                     @endif
-@if($authUser->can('transaction-list'))
+@if($authUser->can('View transactions'))
                     <li class="nav-item">
                         <a class="nav-link menu-link {{ $is('transactions.*') ? 'active' : '' }}" href="{{ route('transactions.index') }}">
                             <i class="ri-bank-card-line"></i> <span>Transactions</span>
                         </a>
                     </li>
                     @endif
-@if($authUser->can('pos-use'))
+@if($authUser->can('Use point of sale'))
                     <li class="nav-item">
                         <a class="nav-link menu-link {{ $is('pos.*') ? 'active' : '' }}" href="{{ route('pos.index') }}">
                             <i class="ri-store-3-line"></i> <span>Point of sale</span>
                         </a>
                     </li>
                     @endif
-@if($authUser->can('sales-report'))
+@if($authUser->can('View sales report'))
                     <li class="nav-item">
                         <a class="nav-link menu-link {{ $is('sales.*') ? 'active' : '' }}" href="{{ route('sales.index') }}">
                             <i class="ri-line-chart-line"></i> <span>Sales report</span>
@@ -96,7 +96,7 @@
                     </li>
                     @endif
 
-@if($authUser->can('product-list') || $authUser->can('product-create') || $authUser->can('catalogue-manage') || $authUser->can('stock-adjust'))
+@if($authUser->can('View products') || $authUser->can('Create products') || $authUser->can('Manage catalogue') || $authUser->can('Update stock'))
                     <li class="menu-title"><span>Catalogue</span></li>
                     @php $catOpen = $is('product.*', 'stocks.*', 'category.*', 'brand.*', 'tag.*', 'unit.*', 'variant.*', 'store.*'); @endphp
                     <li class="nav-item">
@@ -105,47 +105,48 @@
                         </a>
                         <div class="collapse menu-dropdown {{ $catOpen ? 'show' : '' }}" id="sidebarCatalogue">
                             <ul class="nav nav-sm flex-column">
-                                @if($authUser->can('product-list') || $authUser->can('product-edit'))<li class="nav-item"><a href="{{ route('product.index') }}" class="nav-link {{ $is('product.index', 'product.edit', 'product.show') && !request('stock') ? 'active' : '' }}">All products</a></li>@endif
-                                @can('product-create')<li class="nav-item"><a href="{{ route('product.create') }}" class="nav-link {{ $is('product.create') ? 'active' : '' }}">Add product</a></li>@endcan
+                                @if($authUser->can('View products') || $authUser->can('Update products'))<li class="nav-item"><a href="{{ route('product.index') }}" class="nav-link {{ $is('product.index', 'product.edit', 'product.show') && !request('stock') ? 'active' : '' }}">All products</a></li>@endif
+                                @can('Create products')<li class="nav-item"><a href="{{ route('product.create') }}" class="nav-link {{ $is('product.create') ? 'active' : '' }}">Add product</a></li>@endcan
                                 <li class="nav-item"><a href="{{ route('product.index', ['stock' => 'low']) }}" class="nav-link {{ request('stock') === 'low' ? 'active' : '' }}">Low stock @if($navLowStock)<span class="badge bg-warning-subtle text-warning ms-1">{{ $navLowStock }}</span>@endif</a></li>
                                 <li class="nav-item"><a href="{{ route('stocks.index') }}" class="nav-link {{ $is('stocks.*') ? 'active' : '' }}">Stock movements</a></li>
-                                @can('catalogue-manage')<li class="nav-item"><a href="{{ route('category.index') }}" class="nav-link {{ $is('category.*') ? 'active' : '' }}">Categories</a></li>@endcan
-                                @can('catalogue-manage')<li class="nav-item"><a href="{{ route('brand.index') }}" class="nav-link {{ $is('brand.*') ? 'active' : '' }}">Brands</a></li>@endcan
-                                @can('catalogue-manage')<li class="nav-item"><a href="{{ route('tag.index') }}" class="nav-link {{ $is('tag.*') ? 'active' : '' }}">Tags</a></li>@endcan
-                                @can('catalogue-manage')<li class="nav-item"><a href="{{ route('variant.index') }}" class="nav-link {{ $is('variant.*') ? 'active' : '' }}">Variants</a></li>@endcan
-                                @can('catalogue-manage')<li class="nav-item"><a href="{{ route('unit.index') }}" class="nav-link {{ $is('unit.*') ? 'active' : '' }}">Units</a></li>@endcan
-                                @can('catalogue-manage')<li class="nav-item"><a href="{{ route('store.index') }}" class="nav-link {{ $is('store.*') ? 'active' : '' }}">Stores / warehouses</a></li>@endcan
+                                @can('Manage catalogue')<li class="nav-item"><a href="{{ route('category.index') }}" class="nav-link {{ $is('category.*') ? 'active' : '' }}">Categories</a></li>@endcan
+                                @can('Manage catalogue')<li class="nav-item"><a href="{{ route('brand.index') }}" class="nav-link {{ $is('brand.*') ? 'active' : '' }}">Brands</a></li>@endcan
+                                @can('Manage catalogue')<li class="nav-item"><a href="{{ route('tag.index') }}" class="nav-link {{ $is('tag.*') ? 'active' : '' }}">Tags</a></li>@endcan
+                                @can('Manage catalogue')<li class="nav-item"><a href="{{ route('variant.index') }}" class="nav-link {{ $is('variant.*') ? 'active' : '' }}">Variants</a></li>@endcan
+                                @can('Manage catalogue')<li class="nav-item"><a href="{{ route('unit.index') }}" class="nav-link {{ $is('unit.*') ? 'active' : '' }}">Units</a></li>@endcan
+                                @can('Manage catalogue')<li class="nav-item"><a href="{{ route('store.index') }}" class="nav-link {{ $is('store.*') ? 'active' : '' }}">Stores / warehouses</a></li>@endcan
                             </ul>
                         </div>
                     </li>
 
                     @endif
                     <li class="menu-title"><span>People</span></li>
-@if($authUser->can('customer-list') || $authUser->can('customer-edit'))
+@if($authUser->can('View customers') || $authUser->can('Update customers'))
                     <li class="nav-item">
                         <a class="nav-link menu-link {{ $is('shop-customers.*') ? 'active' : '' }}" href="{{ route('shop-customers.index') }}">
                             <i class="ri-user-heart-line"></i> <span>Customers</span>
                         </a>
                     </li>
                     @endif
-@if($authUser->can('user-list') || $authUser->can('role-list') || $authUser->can('permission-list'))
-                    @php $usersOpen = $is('users.*', 'roles.*', 'permissions.*', 'user.overview', 'user.settings'); @endphp
+@if($authUser->can('View user') || $authUser->can('View role') || $authUser->can('View permission'))
+                    @php $usersOpen = $is('users.*', 'roles.*', 'permissions.*', 'login-activity.*', 'user.overview', 'user.settings', 'users.overview', 'users.settings'); @endphp
                     <li class="nav-item">
                         <a class="nav-link menu-link {{ $usersOpen ? '' : 'collapsed' }}" href="#sidebarUsers" data-bs-toggle="collapse" role="button" aria-expanded="{{ $usersOpen ? 'true' : 'false' }}">
                             <i class="ri-shield-user-line"></i> <span>Staff &amp; access</span>
                         </a>
                         <div class="collapse menu-dropdown {{ $usersOpen ? 'show' : '' }}" id="sidebarUsers">
                             <ul class="nav nav-sm flex-column">
-                                @can('user-list')<li class="nav-item"><a href="{{ route('users.index') }}" class="nav-link {{ $is('users.*') ? 'active' : '' }}">Staff users</a></li>@endcan
-                                @can('role-list')<li class="nav-item"><a href="{{ route('roles.index') }}" class="nav-link {{ $is('roles.*') ? 'active' : '' }}">Roles</a></li>@endcan
-                                @can('permission-list')<li class="nav-item"><a href="{{ route('permissions.index') }}" class="nav-link {{ $is('permissions.*') ? 'active' : '' }}">Permissions</a></li>@endcan
+                                @can('View user')<li class="nav-item"><a href="{{ route('users.index') }}" class="nav-link {{ $is('users.*') ? 'active' : '' }}">Users</a></li>@endcan
+                                @can('View role')<li class="nav-item"><a href="{{ route('roles.index') }}" class="nav-link {{ $is('roles.*') ? 'active' : '' }}">Roles</a></li>@endcan
+                                @can('View permission')<li class="nav-item"><a href="{{ route('permissions.index') }}" class="nav-link {{ $is('permissions.*') ? 'active' : '' }}">Permissions</a></li>@endcan
+                                @can('View user')<li class="nav-item"><a href="{{ route('login-activity.index') }}" class="nav-link {{ $is('login-activity.*') ? 'active' : '' }}">Login activity</a></li>@endcan
                             </ul>
                         </div>
                     </li>
 
                     @endif
                     <li class="menu-title"><span>Store</span></li>
-@if($authUser->can('settings-manage'))
+@if($authUser->can('Manage store settings'))
                     <li class="nav-item">
                         <a class="nav-link menu-link {{ $is('settings.*') ? 'active' : '' }}" href="{{ route('settings.index') }}">
                             <i class="ri-settings-4-line"></i> <span>Store settings</span>
@@ -173,7 +174,7 @@
                     <div class="sidebar-footer-user-role">{{ $authUser->roles->first()->name ?? 'Staff' }}</div>
                 </div>
             </div>
-            <form method="POST" action="{{ route('logout') }}">
+            <form method="POST" action="{{ route('admin.logout') }}">
                 @csrf
                 <button type="submit" class="sidebar-logout-btn"><i class="mdi mdi-logout"></i><span>Sign out</span></button>
             </form>
@@ -246,11 +247,15 @@
                             </span>
                         </button>
                         <div class="dropdown-menu dropdown-menu-end">
-                            <h6 class="dropdown-header">Signed in as {{ $authUser->email }}</h6>
-                            <a class="dropdown-item" href="{{ route('user.overview', $authUser->id) }}"><i class="mdi mdi-account-circle text-muted fs-lg align-middle me-1"></i> My profile</a>
-                            @can('settings-manage')<a class="dropdown-item" href="{{ route('settings.index') }}"><i class="mdi mdi-cog-outline text-muted fs-lg align-middle me-1"></i> Store settings</a>@endcan
+                            <h6 class="dropdown-header">Admin account · {{ $authUser->email }}</h6>
+                            @if($authUser->last_login_at)<div class="px-3 pb-2 small text-muted">Signed in {{ $authUser->last_login_at->diffForHumans() }}</div>@endif
+                            <a class="dropdown-item" href="{{ route('users.show', $authUser->id) }}"><i class="mdi mdi-account-circle text-muted fs-lg align-middle me-1"></i> My profile</a>
+                            <a class="dropdown-item" href="{{ route('users.settings', $authUser->id) }}"><i class="mdi mdi-account-cog-outline text-muted fs-lg align-middle me-1"></i> Profile settings</a>
+                            @can('Manage store settings')<a class="dropdown-item" href="{{ route('settings.index') }}"><i class="mdi mdi-cog-outline text-muted fs-lg align-middle me-1"></i> Store settings</a>@endcan
+                            @can('View user')<a class="dropdown-item" href="{{ route('login-activity.index') }}"><i class="mdi mdi-shield-account-outline text-muted fs-lg align-middle me-1"></i> Login activity</a>@endcan
+                            <a class="dropdown-item" href="{{ route('home') }}" target="_blank"><i class="mdi mdi-storefront-outline text-muted fs-lg align-middle me-1"></i> View shop</a>
                             <div class="dropdown-divider"></div>
-                            <form method="POST" action="{{ route('logout') }}">
+                            <form method="POST" action="{{ route('admin.logout') }}">
                                 @csrf
                                 <button class="dropdown-item" type="submit"><i class="mdi mdi-logout text-muted fs-lg align-middle me-1"></i> Sign out</button>
                             </form>
@@ -287,6 +292,34 @@
 <script src="{{ asset('admin-theme/libs/simplebar/simplebar.min.js') }}"></script>
 <script src="{{ asset('admin-theme/js/app.js') }}"></script>
 <script src="{{ asset('admin-theme/libs/sweetalert2/sweetalert2.min.js') }}"></script>
+<script>
+// Shared photo check for every upload in the admin (size + type), before anything is sent.
+window.lolaUpload = {
+    max: {{ \App\Support\Uploads::maxKilobytes() * 1024 }},
+    label: @json(\App\Support\Uploads::maxLabel()),
+    types: ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
+    problem: function (f) {
+        if (!f) return null;
+        if (this.types.indexOf(f.type) === -1) {
+            return /hei[cf]/i.test(f.name + f.type)
+                ? f.name + ' is an iPhone HEIC photo. Please convert it to JPG first (or set Camera → Formats → Most Compatible).'
+                : f.name + ' is not a JPG, PNG, WebP or GIF image.';
+        }
+        if (f.size > this.max) return f.name + ' is ' + (f.size / 1048576).toFixed(1) + ' MB — the limit is ' + this.label + '.';
+        return null;
+    },
+    /** Returns true if the input's file is fine; otherwise warns, clears it and returns false. */
+    check: function (input) {
+        var msg = this.problem(input.files && input.files[0]);
+        if (msg) {
+            if (window.Swal) { Swal.fire('Photo not accepted', msg, 'warning'); } else { alert(msg); }
+            input.value = '';
+            return false;
+        }
+        return true;
+    }
+};
+</script>
 <script>
     window.Lola = {
         csrf: document.querySelector('meta[name="csrf-token"]').content,

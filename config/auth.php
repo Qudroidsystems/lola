@@ -36,7 +36,15 @@ return [
     */
 
     'guards' => [
+        // Shoppers (storefront, /login).
         'web' => [
+            'driver' => 'session',
+            'provider' => 'users',
+        ],
+
+        // Store staff (admin area, /admin/login). Kept separate from the shop
+        // sign-in so an admin session and a customer session never mix.
+        'admin' => [
             'driver' => 'session',
             'provider' => 'users',
         ],

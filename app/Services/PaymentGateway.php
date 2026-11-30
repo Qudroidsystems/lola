@@ -43,7 +43,7 @@ class PaymentGateway
             throw new \RuntimeException('Paystack is not configured.');
         }
 
-        $currency = $order->currency ?: Store::currency();
+        $currency = $order->charge_currency;
         $reference = 'LLP-' . $order->id . '-' . strtoupper(Str::random(10));
 
         Payment::create([
@@ -51,7 +51,8 @@ class PaymentGateway
             'user_id'        => $order->user_id,
             'payment_method' => 'paystack',
             'reference'      => $reference,
-            'amount'         => $order->total,
+            'amount'         => $order->chargeAmount(),
+            'base_amount'    => $order->total,
             'currency'       => $currency,
             'status'         => 'pending',
         ]);
@@ -60,7 +61,7 @@ class PaymentGateway
             'headers' => ['Authorization' => 'Bearer ' . $secret],
             'json'    => [
                 'email'        => $order->customer_email,
-                'amount'       => self::minorUnits((float) $order->total, $currency),
+                'amount'       => self::minorUnits($order->chargeAmount(), $currency),
                 'currency'     => $currency,
                 'reference'    => $reference,
                 'callback_url' => route('payment.paystack.callback'),
@@ -93,10 +94,10 @@ class PaymentGateway
         ])->getBody(), true);
 
         $data = $res['data'] ?? [];
-        $currency = $order->currency ?: Store::currency();
+        $currency = $order->charge_currency;
         $ok = ($res['status'] ?? false)
             && ($data['status'] ?? '') === 'success'
-            && (int) ($data['amount'] ?? 0) >= self::minorUnits((float) $order->total, $currency)
+            && (int) ($data['amount'] ?? 0) >= self::minorUnits($order->chargeAmount(), $currency)
             && strtoupper($data['currency'] ?? '') === strtoupper($currency);
 
         if (!$ok) {
@@ -136,7 +137,7 @@ class PaymentGateway
      */
     public function stripeCheckout(Order $order): string
     {
-        $currency = strtolower($order->currency ?: Store::currency());
+        $currency = strtolower($order->charge_currency);
         $order->loadMissing('items');
 
         $session = $this->stripe()->checkout->sessions->create([
@@ -149,7 +150,7 @@ class PaymentGateway
                 'quantity'   => 1,
                 'price_data' => [
                     'currency'     => $currency,
-                    'unit_amount'  => self::minorUnits((float) $order->total, $currency),
+                    'unit_amount'  => self::minorUnits($order->chargeAmount(), $currency),
                     'product_data' => [
                         'name'        => Store::name() . ' order ' . $order->order_number,
                         'description' => $order->items->map(fn ($i) => $i->quantity . ' × ' . $i->name)->take(10)->implode(', '),
@@ -165,7 +166,8 @@ class PaymentGateway
             'user_id'        => $order->user_id,
             'payment_method' => 'stripe',
             'reference'      => $session->id,
-            'amount'         => $order->total,
+            'amount'         => $order->chargeAmount(),
+            'base_amount'    => $order->total,
             'currency'       => strtoupper($currency),
             'status'         => 'pending',
         ]);
@@ -179,11 +181,11 @@ class PaymentGateway
     public function stripeVerify(string $sessionId, Order $order): ?array
     {
         $session = $this->stripe()->checkout->sessions->retrieve($sessionId);
-        $currency = strtoupper($order->currency ?: Store::currency());
+        $currency = strtoupper($order->charge_currency);
 
         $ok = $session->payment_status === 'paid'
             && (string) ($session->metadata['order_id'] ?? $session->client_reference_id) === (string) $order->id
-            && (int) $session->amount_total >= self::minorUnits((float) $order->total, $currency)
+            && (int) $session->amount_total >= self::minorUnits($order->chargeAmount(), $currency)
             && strtoupper($session->currency) === $currency;
 
         if (!$ok) {
@@ -194,7 +196,7 @@ class PaymentGateway
             'method'         => 'stripe',
             'reference'      => $session->id,
             'transaction_id' => (string) $session->payment_intent,
-            'amount'         => (float) $order->total,
+            'amount'         => $order->chargeAmount(),
             'currency'       => $currency,
             'channel'        => 'card',
             'raw'            => ['id' => $session->id, 'payment_intent' => $session->payment_intent, 'amount_total' => $session->amount_total, 'currency' => $session->currency],

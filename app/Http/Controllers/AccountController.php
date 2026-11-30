@@ -14,9 +14,6 @@ class AccountController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        if ($user->isStaff() && !$request->boolean('shop')) {
-            return redirect()->route('dashboard');
-        }
 
         $orders = $user->orders()->withCount('items')->latest()->paginate(10);
         $stats = [

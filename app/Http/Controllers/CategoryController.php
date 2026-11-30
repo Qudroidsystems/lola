@@ -26,7 +26,7 @@ class CategoryController extends Controller
             'name'                 => ['required', 'string', 'max:120', Rule::unique('categories', 'name')->ignore($id)],
             'description'          => ['nullable', 'string', 'max:250'],
             'status'               => ['required', 'in:published,unpublished'],
-            'avatar'               => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:4096'],
+            'avatar'               => ['nullable', 'image', 'mimes:' . \App\Support\Uploads::IMAGE_MIMES, 'max:' . \App\Support\Uploads::maxKilobytes()],
             'meta_tag_title'       => ['nullable', 'string', 'max:255'],
             'meta_tag_description' => ['nullable', 'string'],
             'meta_tag_keywords'    => ['nullable', 'string'],
@@ -39,7 +39,10 @@ class CategoryController extends Controller
             return null;
         }
         $file = $request->file('avatar');
-        $path = $file->storeAs('uploads', uniqid() . '.' . $file->getClientOriginalExtension(), 'public');
+        $path = \App\Support\Uploads::image($file, 'uploads', 1200);
+        if (!$path) {
+            return null;
+        }
         return Upload::create([
             'path'      => $path,
             'filename'  => $file->getClientOriginalName(),
@@ -50,7 +53,7 @@ class CategoryController extends Controller
 
     public function store(Request $request)
     {
-        $data = $request->validate($this->rules());
+        $data = $request->validate($this->rules(), \App\Support\Uploads::messages('avatar'));
         unset($data['avatar']);
         $data['cover_id'] = $this->saveCover($request);
         $data['is_featured'] = $request->boolean('is_featured');
@@ -61,11 +64,11 @@ class CategoryController extends Controller
     public function update(Request $request, string $id)
     {
         $category = Category::with('cover')->findOrFail($id);
-        $data = $request->validate($this->rules($category->id));
+        $data = $request->validate($this->rules($category->id), \App\Support\Uploads::messages('avatar'));
         unset($data['avatar']);
         if ($coverId = $this->saveCover($request)) {
             if ($category->cover) {
-                Storage::disk('public')->delete($category->cover->path);
+                \App\Support\Uploads::delete($category->cover->path);
                 $category->cover->delete();
             }
             $data['cover_id'] = $coverId;
@@ -85,7 +88,7 @@ class CategoryController extends Controller
         $category->products()->detach();
         $category->delete();
         if ($cover) {
-            Storage::disk('public')->delete($cover->path);
+            \App\Support\Uploads::delete($cover->path);
             $cover->delete();
         }
         return response()->json(['success' => true, 'message' => 'Category deleted.']);

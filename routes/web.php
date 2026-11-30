@@ -14,10 +14,12 @@ use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CheckoutController;
 use App\Http\Controllers\CompareController;
+use App\Http\Controllers\CurrencyController;
+use App\Http\Controllers\LoginActivityController;
+use App\Http\Controllers\MediaController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\OrderController;
-use App\Http\Controllers\OverviewController;
 use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\PermissionController;
 use App\Http\Controllers\PosController;
@@ -65,25 +67,37 @@ Route::prefix('cart')->name('cart.')->group(function () {
 | /login, /register        → customers (shop)
 | /admin/login             → staff (admin area)
 */
-Route::middleware('guest')->group(function () {
+// Customers (shop) — "web" sign-in
+Route::middleware('guest:web')->group(function () {
     Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:10,1');
     Route::get('/register', [RegisterController::class, 'showRegistrationForm'])->name('register');
     Route::post('/register', [RegisterController::class, 'register'])->middleware('throttle:10,1');
 
-    Route::get('/password/reset', [ForgotPasswordController::class, 'showLinkRequestForm'])->name('password.request');
-    Route::post('/password/email', [ForgotPasswordController::class, 'sendResetLinkEmail'])->name('password.email')->middleware('throttle:5,1');
-    Route::get('/password/reset/{token}', [ResetPasswordController::class, 'showResetForm'])->name('password.reset');
-    Route::post('/password/reset', [ResetPasswordController::class, 'reset'])->name('password.update');
-
-    Route::get('/admin/login', [AdminLoginController::class, 'showLoginForm'])->name('admin.login');
-    Route::post('/admin/login', [AdminLoginController::class, 'login'])->middleware('throttle:10,1')->name('admin.login.submit');
-    Route::get('/admin/password/reset', [ForgotPasswordController::class, 'showLinkRequestForm'])->name('admin.password.request');
-
     Route::get('/auth/google', [GoogleController::class, 'redirect'])->name('auth.google');
     Route::get('/auth/google/callback', [GoogleController::class, 'callback'])->name('auth.google.callback');
 });
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
+
+// Staff (admin) — separate "admin" sign-in
+Route::middleware('guest:admin')->group(function () {
+    Route::get('/admin/login', [AdminLoginController::class, 'showLoginForm'])->name('admin.login');
+    Route::post('/admin/login', [AdminLoginController::class, 'login'])->middleware('throttle:10,1')->name('admin.login.submit');
+    Route::get('/admin/password/reset', [ForgotPasswordController::class, 'showLinkRequestForm'])->name('admin.password.request');
+});
+Route::post('/admin/logout', [AdminLoginController::class, 'logout'])->name('admin.logout');
+
+// Password reset (the emailed link opens the right screen for staff or customers)
+Route::get('/password/reset', [ForgotPasswordController::class, 'showLinkRequestForm'])->name('password.request');
+Route::post('/password/email', [ForgotPasswordController::class, 'sendResetLinkEmail'])->name('password.email')->middleware('throttle:5,1');
+Route::get('/password/reset/{token}', [ResetPasswordController::class, 'showResetForm'])->name('password.reset');
+Route::post('/password/reset', [ResetPasswordController::class, 'reset'])->name('password.update')->middleware('throttle:10,1');
+
+// Shopper's display currency
+Route::match(['get', 'post'], '/currency', [CurrencyController::class, 'switch'])->name('currency.switch');
+
+// Uploaded images that were saved before uploads went straight to public/storage.
+Route::get('/storage/{path}', [MediaController::class, 'legacy'])->where('path', '.*')->name('media.legacy');
 
 // Old URLs kept so existing bookmarks/links still work.
 Route::redirect('/userlogin', '/login')->name('userlogin');
@@ -106,7 +120,7 @@ Route::post('/webhooks/stripe', [PaymentWebhookController::class, 'stripe'])->na
 | Customer area (signed-in shoppers)
 |--------------------------------------------------------------------------
 */
-Route::middleware('auth')->group(function () {
+Route::middleware('auth:web')->group(function () {
     Route::get('/account', [AccountController::class, 'index'])->name('account');
     Route::put('/account/profile', [AccountController::class, 'updateProfile'])->name('account.profile');
     Route::put('/account/password', [AccountController::class, 'updatePassword'])->name('account.password');
@@ -158,74 +172,94 @@ Route::middleware('staff')->group(function () {
     // Every staff member: dashboard + own profile
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
     Route::get('/dashboard/chart', [DashboardController::class, 'chart'])->name('dashboard.chart');
-    Route::get('/overview/{id}', [OverviewController::class, 'show'])->name('user.overview');
-    Route::get('/settings/{id}', [OverviewController::class, 'show'])->name('user.settings')->whereNumber('id');
-    Route::put('/profile', [UserController::class, 'updateProfile'])->name('profile.update');
+
+    // Own profile (any staff member) — same endpoints as csskabba-portal
+    Route::get('/user/overview/{id}', [UserController::class, 'show'])->name('users.overview');
+    Route::get('/overview/{id}', [UserController::class, 'show'])->name('user.overview');
+    Route::get('/user/settings/{id}', [UserController::class, 'settings'])->name('users.settings');
+    Route::get('/settings/{id}', [UserController::class, 'settings'])->name('user.settings')->whereNumber('id');
+    Route::post('/profile/update-info', [UserController::class, 'updateInfo'])->name('profile.update-info');
+    Route::post('/profile/update-avatar', [UserController::class, 'updateAvatar'])->name('profile.update-avatar');
+    Route::post('/profile/update-email', [UserController::class, 'updateEmail'])->name('profile.update-email');
+    Route::post('/profile/update-password', [UserController::class, 'updatePassword'])->name('profile.update-password');
 
     // Orders (export must be declared before {order})
-    Route::middleware('permission:order-list|order-edit')->group(function () {
+    Route::middleware('permission:View orders|Update orders')->group(function () {
         Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
-        Route::get('orders/export', [OrderController::class, 'export'])->name('orders.export')->middleware('permission:order-export');
+        Route::get('orders/export', [OrderController::class, 'export'])->name('orders.export')->middleware('permission:Export orders');
         Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
         Route::get('orders/{order}/invoice', [OrderController::class, 'invoice'])->name('orders.invoice');
     });
-    Route::middleware('permission:order-edit')->group(function () {
+    Route::middleware('permission:Update orders')->group(function () {
         Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
         Route::patch('orders/{order}/payment', [OrderController::class, 'updatePayment'])->name('orders.payment');
         Route::post('orders/{order}/verify-payment', [OrderController::class, 'verifyPayment'])->name('orders.verify-payment');
     });
 
     // Transactions & sales reporting
-    Route::middleware('permission:transaction-list')->group(function () {
+    Route::middleware('permission:View transactions')->group(function () {
         Route::get('transactions', [TransactionController::class, 'index'])->name('transactions.index');
         Route::get('transactions/export', [TransactionController::class, 'export'])->name('transactions.export');
     });
-    Route::middleware('permission:sales-report')->group(function () {
+    Route::middleware('permission:View sales report')->group(function () {
         Route::get('sales', [SalesReportController::class, 'index'])->name('sales.index');
         Route::get('sales/export', [SalesReportController::class, 'export'])->name('sales.export');
     });
 
     // Point of sale
-    Route::middleware('permission:pos-use')->group(function () {
+    Route::middleware('permission:Use point of sale')->group(function () {
         Route::get('pos', [PosController::class, 'index'])->name('pos.index');
         Route::post('pos', [PosController::class, 'store'])->name('pos.store');
     });
 
     // Shop customers (registered shoppers)
-    Route::middleware('permission:customer-list|customer-edit')->group(function () {
+    Route::middleware('permission:View customers|Update customers')->group(function () {
         Route::get('shop-customers', [ShopCustomerController::class, 'index'])->name('shop-customers.index');
         Route::get('shop-customers/{user}', [ShopCustomerController::class, 'show'])->name('shop-customers.show');
     });
-    Route::patch('shop-customers/{user}/toggle', [ShopCustomerController::class, 'toggle'])->name('shop-customers.toggle')->middleware('permission:customer-edit');
+    Route::patch('shop-customers/{user}/toggle', [ShopCustomerController::class, 'toggle'])->name('shop-customers.toggle')->middleware('permission:Update customers');
 
     // Store settings & payment keys
-    Route::middleware('permission:settings-manage')->group(function () {
+    Route::middleware('permission:Manage store settings')->group(function () {
         Route::get('settings', [SettingsController::class, 'index'])->name('settings.index');
         Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
+        Route::post('settings/rates/refresh', [SettingsController::class, 'refreshRates'])->name('settings.rates.refresh');
     });
 
-    // Staff users, roles & permissions (controllers check user-* / role-* / permission-*)
-    Route::resource('roles', RoleController::class);
+    // ===================================================================
+    // USER MANAGEMENT (staff)
+    // ===================================================================
+    Route::get('/users/roles', [UserController::class, 'roles'])->name('users.roles');
+    Route::get('/users/staff/template', [UserController::class, 'generateStaffTemplate'])->name('users.staff.template');
+    Route::post('/users/staff/import', [UserController::class, 'importStaffUsers'])->name('users.staff.import');
     Route::resource('users', UserController::class);
+    Route::get('/login-activity', [LoginActivityController::class, 'index'])->name('login-activity.index')->middleware('permission:View user');
+
+    // ===================================================================
+    // ROLES & PERMISSIONS
+    // ===================================================================
+    Route::post('roles/bulk-remove-users', [RoleController::class, 'bulkRemoveUsers'])->name('roles.bulkremoveusers');
+    Route::get('/roles/{role}/users', [RoleController::class, 'getRoleUsers'])->name('roles.users');
+    Route::resource('roles', RoleController::class);
     Route::resource('permissions', PermissionController::class);
     Route::get('/adduser/{id}', [RoleController::class, 'adduser'])->name('roles.adduser');
     Route::post('/updateuserrole', [RoleController::class, 'updateuserrole'])->name('roles.updateuserrole');
-    Route::delete('/userid/{userid}/roleid/{roleid}', [RoleController::class, 'removeuserrole'])->name('roles.removeuserrole');
+    Route::delete('roles/removeuserrole/{userid}/{roleid}', [RoleController::class, 'removeuserrole'])->name('roles.removeuserrole');
 
     // Products
-    Route::get('product', [ProductController::class, 'index'])->name('product.index')->middleware('permission:product-list|product-create|product-edit|product-delete');
-    Route::get('product/create', [ProductController::class, 'create'])->name('product.create')->middleware('permission:product-create');
-    Route::post('product', [ProductController::class, 'store'])->name('product.store')->middleware('permission:product-create');
-    Route::get('product/{product}', [ProductController::class, 'show'])->name('product.show')->middleware('permission:product-list|product-edit');
-    Route::get('product/{product}/edit', [ProductController::class, 'edit'])->name('product.edit')->middleware('permission:product-list|product-edit');
-    Route::match(['put', 'patch'], 'product/{product}', [ProductController::class, 'update'])->name('product.update')->middleware('permission:product-edit');
-    Route::delete('product/{product}', [ProductController::class, 'destroy'])->name('product.destroy')->middleware('permission:product-delete');
-    Route::patch('product/{id}/restore', [ProductController::class, 'restore'])->name('product.restore')->middleware('permission:product-delete');
-    Route::middleware('permission:product-list|stock-adjust')->get('stocks', [StockController::class, 'index'])->name('stocks.index');
-    Route::middleware('permission:stock-adjust')->post('stocks', [StockController::class, 'store'])->name('stocks.store');
+    Route::get('product', [ProductController::class, 'index'])->name('product.index')->middleware('permission:View products|Create products|Update products|Delete products');
+    Route::get('product/create', [ProductController::class, 'create'])->name('product.create')->middleware('permission:Create products');
+    Route::post('product', [ProductController::class, 'store'])->name('product.store')->middleware('permission:Create products');
+    Route::get('product/{product}', [ProductController::class, 'show'])->name('product.show')->middleware('permission:View products|Update products');
+    Route::get('product/{product}/edit', [ProductController::class, 'edit'])->name('product.edit')->middleware('permission:View products|Update products');
+    Route::match(['put', 'patch'], 'product/{product}', [ProductController::class, 'update'])->name('product.update')->middleware('permission:Update products');
+    Route::delete('product/{product}', [ProductController::class, 'destroy'])->name('product.destroy')->middleware('permission:Delete products');
+    Route::patch('product/{id}/restore', [ProductController::class, 'restore'])->name('product.restore')->middleware('permission:Delete products');
+    Route::middleware('permission:View products|Update stock')->get('stocks', [StockController::class, 'index'])->name('stocks.index');
+    Route::middleware('permission:Update stock')->post('stocks', [StockController::class, 'store'])->name('stocks.store');
 
     // Catalogue set-up
-    Route::middleware('permission:catalogue-manage')->group(function () {
+    Route::middleware('permission:Manage catalogue')->group(function () {
         Route::resource('category', CategoryController::class);
         Route::resource('brand', BrandController::class);
         Route::resource('tag', TagController::class);

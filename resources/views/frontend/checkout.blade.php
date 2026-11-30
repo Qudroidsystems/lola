@@ -22,7 +22,7 @@
         @endif
 
         <form method="POST" action="{{ route('checkout.process') }}" data-once novalidate>
-            @csrf
+            @csrf<input type="hidden" name="currency" value="{{ \App\Support\Store::displayCurrency() }}">
             <div class="row g-4">
                 <div class="col-lg-7">
                     <div class="card-soft mb-4">
@@ -67,7 +67,13 @@
                                 </span>
                             </label>
                         @empty
-                            <div class="alert alert-warning rounded-4 mb-0">Online ordering is temporarily unavailable — no payment method is set up yet. Please contact us.</div>
+                            @if(\App\Support\Store::displayCurrency() !== \App\Support\Store::currency() && count(\App\Support\Store::paymentMethods(\App\Support\Store::currency())))
+                                <div class="alert alert-warning rounded-4 mb-0">None of our payment options accept {{ \App\Support\Store::displayCurrency() }} yet.
+                                    <a class="fw-semibold" href="{{ route('currency.switch', ['currency' => \App\Support\Store::currency()]) }}">Pay in {{ \App\Support\Store::currency() }} instead</a>
+                                </div>
+                            @else
+                                <div class="alert alert-warning rounded-4 mb-0">Online ordering is temporarily unavailable — no payment method is set up yet. Please contact us.</div>
+                            @endif
                         @endforelse
                         @error('payment_method')<div class="text-danger small">{{ $message }}</div>@enderror
                     </div>
@@ -87,6 +93,9 @@
                         <div class="summary-row"><span>Delivery</span><span>{{ $totals['shipping'] > 0 ? money($totals['shipping']) : 'Free' }}</span></div>
                         @if($totals['tax'] > 0)<div class="summary-row"><span>Tax ({{ \App\Support\Store::taxRate() }}%)</span><span>{{ money($totals['tax']) }}</span></div>@endif
                         <div class="summary-row summary-total"><span>Total</span><span>{{ money($totals['total']) }}</span></div>
+                        @if(\App\Support\Store::displayCurrency() !== \App\Support\Store::currency())
+                            <div class="small text-muted mt-1">You'll pay in {{ \App\Support\Store::displayCurrency() }} (1 {{ \App\Support\Store::displayCurrency() }} = {{ \App\Support\Store::format(\App\Support\Store::rate(), \App\Support\Store::currency()) }}). Your card issuer may add its own conversion fee.</div>
+                        @endif
                         <button type="submit" class="btn btn-ink btn-lg w-100 mt-3" data-loading="Placing your order…" @disabled(empty($methods))>
                             <span id="payLabel">Place order · {{ money($totals['total']) }}</span>
                         </button>

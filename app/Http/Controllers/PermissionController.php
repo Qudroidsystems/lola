@@ -4,22 +4,24 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
-use Spatie\Permission\Models\Permission;
+use App\Models\Permission;
 
 class PermissionController extends Controller
 {
     public function __construct()
     {
-        $this->middleware('permission:permission-list|permission-create|permission-edit|permission-delete', ['only' => ['index']]);
-        $this->middleware('permission:permission-create', ['only' => ['create', 'store']]);
-        $this->middleware('permission:permission-edit', ['only' => ['edit', 'update']]);
-        $this->middleware('permission:permission-delete', ['only' => ['destroy']]);
+        $this->middleware('permission:View permission|Create permission|Update permission|Delete permission', ['only' => ['index', 'show']]);
+        $this->middleware('permission:Create permission', ['only' => ['create', 'store']]);
+        $this->middleware('permission:Update permission', ['only' => ['edit', 'update']]);
+        $this->middleware('permission:Delete permission', ['only' => ['destroy']]);
     }
 
-    public function index()
+    public function index(Request $request)
     {
-        $permissions = Permission::withCount('roles')->with('roles:id,name')->orderBy('name')->get();
-        return view('permissions.index', compact('permissions'));
+        $pagetitle = 'Permission Management';
+        $data = Permission::with('roles')->orderBy('title')->orderBy('name')->get();
+        $groups = $data->pluck('title')->filter()->unique()->sort()->values();
+        return view('permissions.index', compact('data', 'groups', 'pagetitle'));
     }
 
     public function create() { return redirect()->route('permissions.index'); }
@@ -29,31 +31,30 @@ class PermissionController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'name'  => 'required|string|max:100|regex:/^[a-z0-9_-]+$/|unique:permissions,name',
+            'name'  => 'required|string|max:100|unique:permissions,name',
             'title' => 'nullable|string|max:60',
-        ], ['name.regex' => 'Use lowercase letters, numbers and dashes, e.g. order-refund.']);
+        ]);
         Permission::create($data + ['guard_name' => 'web']);
-        return back()->with('success', 'Permission created.');
+        return redirect()->route('permissions.index')->with('success', 'Permission created successfully.');
     }
 
     public function update(Request $request, $id)
     {
         $permission = Permission::findOrFail($id);
         $data = $request->validate([
-            'name'  => ['required', 'string', 'max:100', 'regex:/^[a-z0-9_-]+$/', Rule::unique('permissions', 'name')->ignore($permission->id)],
+            'name'  => ['required', 'string', 'max:100', Rule::unique('permissions', 'name')->ignore($permission->id)],
             'title' => 'nullable|string|max:60',
         ]);
         $permission->update($data);
-        return back()->with('success', 'Permission updated.');
+        return redirect()->route('permissions.index')->with('success', 'Permission updated successfully.');
     }
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        $permission = Permission::find($id);
-        if (!$permission) {
-            return response()->json(['success' => false, 'message' => 'Permission not found.'], 404);
-        }
+        $permission = Permission::findOrFail($id);
         $permission->delete();
-        return response()->json(['success' => true, 'message' => 'Permission deleted.']);
+        return $request->expectsJson()
+            ? response()->json(['success' => true, 'message' => 'Permission deleted.'])
+            : redirect()->route('permissions.index')->with('success', 'Permission deleted successfully');
     }
 }

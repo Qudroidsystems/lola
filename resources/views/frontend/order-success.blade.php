@@ -14,7 +14,7 @@
             <div class="alert alert-success rounded-4 d-flex gap-2"><i class="ri-secure-payment-line fs-4"></i><div><b>Payment confirmed.</b> We're preparing your order and will let you know when it ships.</div></div>
         @elseif($order->payment_method === 'bank_transfer')
             <div class="alert alert-info rounded-4">
-                <b>Please complete your bank transfer</b> of <b>{{ money($order->total) }}</b>:
+                <b>Please complete your bank transfer</b> of <b>{{ $order->money($order->total) }}</b>:
                 <div class="mt-2">{{ store_setting('bank_name') }} · {{ store_setting('bank_account_name') }} · <b>{{ store_setting('bank_account_number') }}</b></div>
                 <div class="small mt-1">Use <b>{{ $order->order_number }}</b> as the reference. We'll confirm as soon as it arrives.</div>
             </div>
@@ -33,14 +33,14 @@
             @foreach($order->items as $item)
                 <div class="mini-line">
                     <img src="{{ product_image($item->product->thumbnail ?? null) }}" alt="">
-                    <div class="flex-grow-1 min-w-0"><div class="fw-medium text-truncate">{{ $item->name }}</div><div class="small text-muted">{{ $item->quantity }} × {{ money($item->price) }}</div></div>
-                    <div class="fw-semibold">{{ money($item->line_total) }}</div>
+                    <div class="flex-grow-1 min-w-0"><div class="fw-medium text-truncate">{{ $item->name }}</div><div class="small text-muted">{{ $item->quantity }} × {{ $order->money($item->price) }}</div></div>
+                    <div class="fw-semibold">{{ $order->money($item->line_total) }}</div>
                 </div>
             @endforeach
-            <div class="summary-row mt-2"><span>Subtotal</span><span>{{ money($order->subtotal) }}</span></div>
-            <div class="summary-row"><span>Delivery</span><span>{{ (float) $order->shipping > 0 ? money($order->shipping) : 'Free' }}</span></div>
-            @if((float) $order->tax > 0)<div class="summary-row"><span>Tax</span><span>{{ money($order->tax) }}</span></div>@endif
-            <div class="summary-row summary-total"><span>Total</span><span>{{ money($order->total) }}</span></div>
+            <div class="summary-row mt-2"><span>Subtotal</span><span>{{ $order->money($order->subtotal) }}</span></div>
+            <div class="summary-row"><span>Delivery</span><span>{{ (float) $order->shipping > 0 ? $order->money($order->shipping) : 'Free' }}</span></div>
+            @if((float) $order->tax > 0)<div class="summary-row"><span>Tax</span><span>{{ $order->money($order->tax) }}</span></div>@endif
+            <div class="summary-row summary-total"><span>Total</span><span>{{ $order->money($order->total) }}</span></div>
             <div class="row mt-3 small">
                 <div class="col-sm-6"><div class="text-muted text-uppercase fw-semibold mb-1" style="font-size:11px;letter-spacing:1px">Delivering to</div>{{ $order->name }}<br>{{ $order->address }}<br>{{ collect([$order->city, $order->state])->filter()->implode(', ') }}</div>
                 <div class="col-sm-6 mt-3 mt-sm-0"><div class="text-muted text-uppercase fw-semibold mb-1" style="font-size:11px;letter-spacing:1px">Payment</div>{{ $order->payment_method_label }} · {{ $order->payment_status_label }}</div>

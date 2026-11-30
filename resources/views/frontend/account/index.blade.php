@@ -35,7 +35,7 @@
                             </div>
                             @include('frontend.partials.order-status', ['color' => $o->payment_status_color, 'label' => $o->payment_status_label])
                             @include('frontend.partials.order-status', ['color' => $o->status_color, 'label' => $o->status_label])
-                            <div class="fw-bold" style="min-width:110px;text-align:right">{{ money($o->total) }}</div>
+                            <div class="fw-bold" style="min-width:110px;text-align:right">{{ $o->money($o->total) }}</div>
                             <i class="ri-arrow-right-s-line text-muted"></i>
                         </a>
                     @empty

@@ -59,6 +59,9 @@ class OrderService
             $tax = round($subtotal * Store::taxRate() / 100, 2);
             $total = round($subtotal + $shipping + $tax, 2);
 
+            // Shopper pays in the currency they are browsing in, at today's rate (frozen on the order).
+            $currency = Store::displayCurrency();
+
             $order = Order::create([
                 'user_id'        => $user->id,
                 'subtotal'       => $subtotal,
@@ -66,7 +69,10 @@ class OrderService
                 'tax'            => $tax,
                 'discount'       => 0,
                 'total'          => $total,
-                'currency'       => Store::currency(),
+                'currency'       => $currency,
+                'base_currency'  => Store::currency(),
+                'exchange_rate'  => Store::rate($currency),
+                'charged_total'  => Store::convert($total, $currency),
                 'status'         => 'pending',
                 'payment_status' => in_array($paymentMethod, ['paystack', 'stripe'], true) ? 'pending' : 'unpaid',
                 'payment_method' => $paymentMethod,
@@ -142,6 +148,9 @@ class OrderService
                 'shipping'       => 0,
                 'total'          => $total,
                 'currency'       => Store::currency(),
+                'base_currency'  => Store::currency(),
+                'exchange_rate'  => 1,
+                'charged_total'  => $total,
                 'status'         => 'completed',
                 'payment_status' => 'paid',
                 'payment_method' => 'pos',
@@ -164,7 +173,7 @@ class OrderService
 
             Payment::create([
                 'order_id' => $order->id, 'user_id' => $cashier->id, 'payment_method' => 'pos',
-                'reference' => 'POS-' . $order->id . '-' . now()->format('His'), 'amount' => $total,
+                'reference' => 'POS-' . $order->id . '-' . now()->format('His'), 'amount' => $total, 'base_amount' => $total,
                 'currency' => Store::currency(), 'status' => 'success', 'channel' => $channel, 'paid_at' => now(),
             ]);
             $this->history($order, 'completed', 'In-store sale (' . $channel . ')', $cashier->id);
@@ -191,8 +200,9 @@ class OrderService
                 'user_id'          => $order->user_id,
                 'payment_method'   => $payment['method'] ?? $order->payment_method,
                 'transaction_id'   => $payment['transaction_id'] ?? $record->transaction_id,
-                'amount'           => $payment['amount'] ?? $order->total,
-                'currency'         => $payment['currency'] ?? $order->currency ?? Store::currency(),
+                'amount'           => $payment['amount'] ?? $order->chargeAmount(),
+                'base_amount'      => $order->total,
+                'currency'         => $payment['currency'] ?? $order->charge_currency,
                 'status'           => 'success',
                 'channel'          => $payment['channel'] ?? $record->channel,
                 'gateway_response' => isset($payment['raw']) ? json_encode($payment['raw']) : $record->gateway_response,

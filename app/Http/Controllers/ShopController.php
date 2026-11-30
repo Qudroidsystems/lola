@@ -28,10 +28,10 @@ class ShopController extends Controller
         // Effective price = sale price when it is lower, otherwise regular price.
         $priceSql = 'CASE WHEN sale_price > 0 AND sale_price < base_price THEN sale_price ELSE base_price END';
         if ($request->filled('min')) {
-            $q->whereRaw("$priceSql >= CAST(? AS DECIMAL(12,2))", [(float) $request->min]);
+            $q->whereRaw("$priceSql >= CAST(? AS DECIMAL(12,2))", [\App\Support\Store::toBase((float) $request->min)]);
         }
         if ($request->filled('max')) {
-            $q->whereRaw("$priceSql <= CAST(? AS DECIMAL(12,2))", [(float) $request->max]);
+            $q->whereRaw("$priceSql <= CAST(? AS DECIMAL(12,2))", [\App\Support\Store::toBase((float) $request->max)]);
         }
         if ($request->boolean('in_stock')) {
             $q->where('stock', '>', 0);
