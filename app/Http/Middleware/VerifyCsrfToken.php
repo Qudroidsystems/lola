@@ -12,7 +12,7 @@ class VerifyCsrfToken extends Middleware
      * @var array<int, string>
      */
     protected $except = [
-        //
-        '/save',
+        'webhooks/paystack',
+        'webhooks/stripe',
     ];
 }

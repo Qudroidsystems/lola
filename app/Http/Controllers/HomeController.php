@@ -2,89 +2,29 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Product;
 use App\Models\Category;
-use Illuminate\Http\Request;
+use App\Models\Product;
 
 class HomeController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
     public function index()
     {
+        $featuredCategories = Category::with('cover')->where('status', 'published')
+            ->withCount(['products' => fn ($q) => $q->published()])
+            ->orderByDesc('is_featured')->orderBy('name')->take(6)->get();
 
-        // Featured categories
-        $featuredCategories = Category::with('cover')
-        ->published()
-        ->featured()
-        ->orderByRaw('COALESCE(publishingDate, created_at) DESC')
-        ->take(4)
-        ->get();
+        $base = fn () => Product::published()->withAvg('reviews', 'rating');
+        $featured = $base()->where('is_featured', true)->latest()->take(8)->get();
+        $newProducts = $base()->latest()->take(8)->get();
+        $onSale = $base()->whereNotNull('sale_price')->where('sale_price', '>', 0)->whereColumn('sale_price', '<', 'base_price')->latest()->take(4)->get();
+        $bestSellers = $base()->withSum(['orderItems as sold' => fn ($q) => $q->whereHas('order', fn ($o) => $o->revenue())], 'quantity')
+            ->orderByDesc('sold')->take(4)->get()->filter(fn ($p) => $p->sold > 0);
 
-        // New products
-        $newProducts = Product::with(['tags', 'brands'])
-            ->where('is_new', true)
-            ->latest()
-            ->take(8)
-            ->get();
-
-        //print_r($newProducts);
-
-        return view('frontend.home', compact('featuredCategories', 'newProducts'));
-
+        return view('frontend.home', compact('featuredCategories', 'featured', 'newProducts', 'onSale', 'bestSellers'));
     }
 
     public function about()
     {
         return view('frontend.about');
-    }
-
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
-
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
-    {
-        //
-    }
-
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        //
     }
 }

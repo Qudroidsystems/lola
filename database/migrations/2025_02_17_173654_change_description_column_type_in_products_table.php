@@ -11,9 +11,10 @@ return new class extends Migration
      */
     public function up()
     {
-        Schema::table('products', function (Blueprint $table) {
-            $table->longText('description')->nullable()->change();
-        });
+        // Raw SQL so this works without doctrine/dbal.
+        if (\Illuminate\Support\Facades\DB::getDriverName() === 'mysql') {
+            \Illuminate\Support\Facades\DB::statement('ALTER TABLE products MODIFY description LONGTEXT NULL');
+        }
     }
 
     public function down()

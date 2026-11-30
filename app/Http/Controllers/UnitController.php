@@ -4,105 +4,50 @@ namespace App\Http\Controllers;
 
 use App\Models\Unit;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class UnitController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
     public function index()
     {
-        $units = Unit::all();
-        return view('unit.index')->with('units', $units);
+        $units = Unit::withCount('products')->orderBy('name')->get();
+        return view('unit.index', compact('units'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function create() { return redirect()->route('unit.index'); }
+    public function edit(string $id) { return redirect()->route('unit.index'); }
+    public function show(string $id) { return redirect()->route('unit.index'); }
+
+    private function rules(?int $id = null): array
     {
-        return view('unit.add');
+        return [
+            'name'         => ['required', 'string', 'max:100', Rule::unique('units', 'name')->ignore($id)],
+            'abbreviation' => ['nullable', 'string', 'max:20'],
+            'description'  => ['nullable', 'string', 'max:255'],
+        ];
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
-         //
-         $validatedData = $request->validate([
-            'name' => ['required', 'unique:units,name'],
-
-        ]);
-
-        // Save the unit
-        $unit = unit::create([
-            'name' => $validatedData['name'],
-            'description' => $request->unit_description,
-            'abbreviation' => $request->abbreviation,
-
-        ]);
-
-        return redirect()->back()->with('success', 'Unit created successfully!');
+        Unit::create($request->validate($this->rules()));
+        return back()->with('success', 'Unit created.');
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        $unit = Unit::find($id);
-        return view('unit.edit')->with('unit',$unit);
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
     public function update(Request $request, string $id)
     {
-          // Validate the incoming request data
-          $validatedData = $request->validate([
-            'name' => ['required', 'unique:units,name,' . $id], // Exclude current unit from unique check
-        ]);
-
-        // Find the units by ID
         $unit = Unit::findOrFail($id);
-
-
-
-        // Update other units fields
-        $unit->update([
-            'name' => $validatedData['name'],
-            'description' => $request->unit_description,
-            'abbreviation' => $request->abbreviation,
-
-        ]);
-
-        return redirect()->back()->with('success', 'Unit updated successfully!');
+        $unit->update($request->validate($this->rules($unit->id)));
+        return back()->with('success', 'Unit updated.');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroy(string $id)
     {
-        $unit =Unit::find($id);
-
+        $unit = Unit::find($id);
         if (!$unit) {
-            return response()->json(['success' => false, 'message' => 'Unit not found.']);
+            return response()->json(['success' => false, 'message' => 'Unit not found.'], 404);
         }
-
-
+        $unit->products()->detach();
         $unit->delete();
-
-        return response()->json(['success' => true, 'message' => 'Unit deleted successfully.']);
+        return response()->json(['success' => true, 'message' => 'Unit deleted.']);
     }
 }

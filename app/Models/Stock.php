@@ -5,18 +5,20 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
+/** Stock movement log (positive = added, negative = removed). */
 class Stock extends Model
 {
     use HasFactory;
 
+    protected $fillable = ['product_id', 'quantity', 'type', 'reason', 'user_id'];
 
-    public function stocks()
+    public function product()
     {
-        return $this->hasMany(Stock::class);
+        return $this->belongsTo(Product::class);
     }
 
-    public function sales()
+    public function user()
     {
-        return $this->hasMany(Sale::class);
+        return $this->belongsTo(User::class);
     }
 }

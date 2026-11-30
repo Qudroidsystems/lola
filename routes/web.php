@@ -1,200 +1,224 @@
 <?php
 
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\PosController;
-use App\Http\Controllers\TagController;
-use App\Http\Controllers\CartController;
-use App\Http\Controllers\HomeController;
-use App\Http\Controllers\RoleController;
-use App\Http\Controllers\SaleController;
-use App\Http\Controllers\ShopController;
-use App\Http\Controllers\UnitController;
-use App\Http\Controllers\UserController;
+use App\Http\Controllers\Auth\AdminLoginController;
+use App\Http\Controllers\Auth\ForgotPasswordController;
+use App\Http\Controllers\Auth\GoogleController;
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Auth\ResetPasswordController;
+use App\Http\Controllers\AccountController;
+use App\Http\Controllers\BillingAddressController;
 use App\Http\Controllers\BrandController;
-use App\Http\Controllers\OrderController;
-use App\Http\Controllers\StockController;
-use App\Http\Controllers\StoreController;
-use App\Http\Controllers\ReportController;
-use App\Http\Controllers\ReturnController;
-use App\Http\Controllers\ReviewController;
-use App\Http\Controllers\BiodataController;
-use App\Http\Controllers\CompareController;
-use App\Http\Controllers\InvoiceController;
-use App\Http\Controllers\PaymentController;
-use App\Http\Controllers\ProductController;
-use App\Http\Controllers\VariantController;
+use App\Http\Controllers\CartController;
 use App\Http\Controllers\CategoryController;
 use App\Http\Controllers\CheckoutController;
-use App\Http\Controllers\CustomerController;
-use App\Http\Controllers\OverviewController;
-use App\Http\Controllers\WishlistController;
+use App\Http\Controllers\CompareController;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\WarehouseController;
+use App\Http\Controllers\HomeController;
+use App\Http\Controllers\OrderController;
+use App\Http\Controllers\OverviewController;
+use App\Http\Controllers\PaymentWebhookController;
 use App\Http\Controllers\PermissionController;
-use App\Http\Controllers\UserDashboardController;
-use App\Http\Controllers\BillingAddressController;
-use App\Http\Controllers\Auth\AdminLoginController;
-
-
+use App\Http\Controllers\PosController;
+use App\Http\Controllers\ProductController;
+use App\Http\Controllers\ReviewController;
+use App\Http\Controllers\RoleController;
+use App\Http\Controllers\SalesReportController;
+use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\ShopController;
+use App\Http\Controllers\ShopCustomerController;
+use App\Http\Controllers\StockController;
+use App\Http\Controllers\TagController;
+use App\Http\Controllers\TransactionController;
+use App\Http\Controllers\UnitController;
+use App\Http\Controllers\UserController;
+use App\Http\Controllers\VariantController;
+use App\Http\Controllers\WarehouseController;
+use App\Http\Controllers\WishlistController;
 
 /*
 |--------------------------------------------------------------------------
-| Web Routes
+| Storefront (public)
 |--------------------------------------------------------------------------
-|
-| Here is where you can register web routes for your application. These
-| routes are loaded by the RouteServiceProvider and all of them will
-| be assigned to the "web" middleware group. Make something great!
-|
 */
-Auth::routes();
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/about', [HomeController::class, 'about'])->name('about');
 Route::get('/shop', [ShopController::class, 'index'])->name('shop');
-Route::get('/userlogin', [App\Http\Controllers\Auth\UserLoginController::class, 'showLoginForm'])->name('userlogin');
-Route::post('/userlogin', [App\Http\Controllers\Auth\UserLoginController::class, 'login']);
-Route::post('/logout', [App\Http\Controllers\Auth\UserLoginController::class, 'logout'])->name('logout');
-
-Route::get('/adminlogin', [App\Http\Controllers\Auth\AdminLoginController::class, 'showLoginForm'])->name('adminlogin');
-Route::post('/adminlogin', [AdminLoginController::class, 'login']);
- // shop routes
- Route::prefix('shop')->group(function () {
-    Route::get('/', [ShopController::class, 'index'])->name('shop');
-    Route::post('/', [ShopController::class, 'store'])->name('shop.store');
-    Route::get('/show/{id}', [ShopController::class, 'show'])->name('shop.show');
-
-});
-
+Route::get('/shop/show/{id}', [ShopController::class, 'show'])->name('shop.show');
 Route::get('/products/search', [ProductController::class, 'search'])->name('products.search');
 
+// Cart — works for guests (session) and signed-in customers (database).
+Route::prefix('cart')->name('cart.')->group(function () {
+    Route::get('/', [CartController::class, 'index'])->name('index');
+    Route::get('/summary', [CartController::class, 'summary'])->name('summary');
+    Route::post('/', [CartController::class, 'store'])->name('store');
+    Route::post('/clear', [CartController::class, 'clear'])->name('clear');
+    Route::match(['put', 'patch'], '/{product}', [CartController::class, 'update'])->name('update')->whereNumber('product');
+    Route::delete('/{product}', [CartController::class, 'destroy'])->name('destroy')->whereNumber('product');
+});
 
-Route::group(['middleware' => ['auth']], function () {
-    Route::resource('roles', RoleController::class);
-    Route::resource('users', UserController::class);
-    Route::resource('biodata', BiodataController::class);
-    Route::get('/overview/{id}', [OverviewController::class, 'show'])->name('user.overview');
-    Route::get('/settings/{id}', [BiodataController::class, 'show'])->name('user.settings');
-    Route::post('ajaxemailupdate', [BiodataController::class, 'ajaxemailupdate']);
-    Route::post('ajaxpasswordupdate', [BiodataController::class, 'ajaxpasswordupdate']);
-    Route::resource('permissions', PermissionController::class);
-    Route::get('/adduser/{id}', [RoleController::class, 'adduser'])->name('roles.adduser');
-    Route::get('/updateuserrole', [RoleController::class, 'updateuserrole'])->name('roles.updateuserrole');
-    Route::get('/userid/{userid}/roleid/{roleid}', [RoleController::class, 'removeuserrole'])->name('roles.removeuserrole');
-    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
-    // Route::get('/userdashboard', [UserDashboardController::class, 'dashboard'])->name('user.dashboard');
-    // Dashboard Routes
-    Route::get('/userdashboard', [UserDashboardController::class, 'dashboard'])->name('user.dashboard');
-    Route::post('/userdashboard/update', [UserDashboardController::class, 'update'])->name('user.update');
+/*
+|--------------------------------------------------------------------------
+| Authentication
+|--------------------------------------------------------------------------
+| /login, /register        → customers (shop)
+| /admin/login             → staff (admin area)
+*/
+Route::middleware('guest')->group(function () {
+    Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
+    Route::post('/login', [LoginController::class, 'login'])->middleware('throttle:10,1');
+    Route::get('/register', [RegisterController::class, 'showRegistrationForm'])->name('register');
+    Route::post('/register', [RegisterController::class, 'register'])->middleware('throttle:10,1');
 
-    Route::post('/order/store', [OrderController::class, 'store'])->name('order.store');
-    Route::post('/billing/update', [BillingAddressController::class, 'update'])->name('billing.update');
+    Route::get('/password/reset', [ForgotPasswordController::class, 'showLinkRequestForm'])->name('password.request');
+    Route::post('/password/email', [ForgotPasswordController::class, 'sendResetLinkEmail'])->name('password.email')->middleware('throttle:5,1');
+    Route::get('/password/reset/{token}', [ResetPasswordController::class, 'showResetForm'])->name('password.reset');
+    Route::post('/password/reset', [ResetPasswordController::class, 'reset'])->name('password.update');
 
-    Route::resource('category', CategoryController::class);
-    Route::delete('/deletecategory/{id}', [CategoryController::class, 'destroy'])->name('category.destroy');
+    Route::get('/admin/login', [AdminLoginController::class, 'showLoginForm'])->name('admin.login');
+    Route::post('/admin/login', [AdminLoginController::class, 'login'])->middleware('throttle:10,1')->name('admin.login.submit');
+    Route::get('/admin/password/reset', [ForgotPasswordController::class, 'showLinkRequestForm'])->name('admin.password.request');
 
-    Route::resource('brand', BrandController::class);
-    Route::delete('/deletebrand/{id}', [CategoryController::class, 'destroy'])->name('brand.destroy');
+    Route::get('/auth/google', [GoogleController::class, 'redirect'])->name('auth.google');
+    Route::get('/auth/google/callback', [GoogleController::class, 'callback'])->name('auth.google.callback');
+});
+Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
-    Route::resource('customer', CustomerController::class);
-    Route::resource('invoice', InvoiceController::class);
+// Old URLs kept so existing bookmarks/links still work.
+Route::redirect('/userlogin', '/login')->name('userlogin');
+Route::redirect('/adminlogin', '/admin/login')->name('adminlogin');
+Route::redirect('/admin', '/dashboard');
 
+/*
+|--------------------------------------------------------------------------
+| Payment gateway callbacks & webhooks (webhooks skip CSRF — see VerifyCsrfToken)
+|--------------------------------------------------------------------------
+*/
+Route::get('/payment/paystack/callback', [CheckoutController::class, 'paystackCallback'])->name('payment.paystack.callback');
+Route::get('/payment/stripe/success', [CheckoutController::class, 'stripeSuccess'])->name('payment.stripe.success');
+Route::get('/payment/stripe/cancel', [CheckoutController::class, 'stripeCancel'])->name('payment.stripe.cancel');
+Route::post('/webhooks/paystack', [PaymentWebhookController::class, 'paystack'])->name('webhooks.paystack');
+Route::post('/webhooks/stripe', [PaymentWebhookController::class, 'stripe'])->name('webhooks.stripe');
 
-    Route::resource('product', ProductController::class);
-    // Route::get('/deleteproduct/{id}', [ProductController::class, 'destroy'])->name('product.destroy');
-    Route::post('/upload-images', [ProductController::class, 'uploadImages'])->name('upload.images');
-    //Route::get('/products/search', [ProductController::class, 'search'])->name('products.search');
+/*
+|--------------------------------------------------------------------------
+| Customer area (signed-in shoppers)
+|--------------------------------------------------------------------------
+*/
+Route::middleware('auth')->group(function () {
+    Route::get('/account', [AccountController::class, 'index'])->name('account');
+    Route::put('/account/profile', [AccountController::class, 'updateProfile'])->name('account.profile');
+    Route::put('/account/password', [AccountController::class, 'updatePassword'])->name('account.password');
+    Route::get('/account/orders/{order}', [AccountController::class, 'showOrder'])->name('account.orders.show');
+    Route::post('/account/orders/{order}/cancel', [AccountController::class, 'cancelOrder'])->name('account.orders.cancel');
 
+    // Legacy names used by older templates.
+    Route::get('/userdashboard', fn () => redirect()->route('account'))->name('user.dashboard');
+    Route::post('/userdashboard/update', [AccountController::class, 'updateProfile'])->name('user.update');
 
-    Route::resource('report', ReportController::class);
-    Route::resource('return', ReturnController::class);
+    // Checkout
+    Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout');
+    Route::post('/checkout', [CheckoutController::class, 'process'])->name('checkout.process')->middleware('throttle:20,1');
+    Route::get('/checkout/pay/{order}', [CheckoutController::class, 'pay'])->name('checkout.pay');
+    Route::get('/order/{order}/success', [CheckoutController::class, 'success'])->name('order.success');
 
-
-    Route::resource('store', WarehouseController::class);
-    Route::delete('/deletestore/{id}', [WarehouseController::class, 'destroy'])->name('store.destroy');
-
-    Route::resource('tag', TagController::class);
-    Route::delete('/deletetag/{id}', [TagController::class, 'destroy'])->name('tag.destroy');
-
-    Route::resource('unit', UnitController::class);
-    Route::delete('/deleteunit/{id}', [UnitController::class, 'destroy'])->name('unit.destroy');
-
-    Route::resource('variant', VariantController::class);
-    Route::delete('/deletevariant/{id}', [VariantController::class, 'destroy'])->name('variant.destroy');
-
-    Route::resource('pos', PosController::class);
-
-    Route::resource('stocks', StockController::class);
-
-
-
-    Route::resource('sales', SaleController::class);
-
-
-
-    Route::resource('customers', CustomerController::class);
-
-
-    Route::resource('payments', PaymentController::class);
-
-
-    //Route::resource('orders', OrderController::class);
-    Route::post('/saveorders', [OrderController::class, 'store'])->name('orders.saveorders');
-
-    Route::prefix('cart')->group(function () {
-            Route::get('/', [CartController::class, 'index'])->name('cart.index');
-            Route::post('/', [CartController::class, 'store'])->name('cart.store');
-            Route::put('/{cartItem}', [CartController::class, 'update'])->name('cart.update');
-            Route::delete('/{cartItem}', [CartController::class, 'destroy'])->name('cart.destroy');
-            // Route::get('/checkout', [CartController::class, 'checkout'])->name('checkout');
-            Route::post('cart/clear', [CartController::class, 'clear'])->name('cart.clear');
-
-
-            // Checkout routes – now directly under /checkout
-            Route::get('/checkout', [CheckoutController::class, 'index'])->name('checkout');
-                Route::post('/checkout/payment-intent', [CheckoutController::class, 'createPaymentIntent'])->name('checkout.payment.intent');
-                Route::post('/checkout/process', [CheckoutController::class, 'processPayment'])->name('checkout.process');
-                Route::get('/order/success', function () { return view('frontend.order-success');})->name('order.success');
-
-            });
-
-            // Orders
-
-        Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
-        Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
-        Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
-        Route::get('orders/export', [OrderController::class, 'export'])->name('orders.export');
-
-
-
-   // Wishlist routes
-    Route::prefix('wishlist')->group(function () {
-        Route::get('/', [WishlistController::class, 'index'])->name('wishlist.index');
-        Route::post('/', [WishlistController::class, 'store'])->name('wishlist.store');
-        Route::delete('/{wishlistItem}', [WishlistController::class, 'destroy'])->name('wishlist.destroy');
-
-        // New route: Clear entire wishlist
-        Route::post('/clear-all', [WishlistController::class, 'clearAll'])->name('wishlist.destroy.all');
+    // Wishlist
+    Route::prefix('wishlist')->name('wishlist.')->group(function () {
+        Route::get('/', [WishlistController::class, 'index'])->name('index');
+        Route::post('/', [WishlistController::class, 'store'])->name('store');
+        Route::delete('/{wishlistItem}', [WishlistController::class, 'destroy'])->name('destroy');
+        Route::post('/clear-all', [WishlistController::class, 'clearAll'])->name('destroy.all');
     });
 
-    // Compare routes
+    // Compare
     Route::post('/compare/{product}', [CompareController::class, 'add'])->name('compare.add');
     Route::get('/compare', [CompareController::class, 'index'])->name('compare.index');
     Route::delete('/compare/{product}', [CompareController::class, 'remove'])->name('compare.remove');
 
-    Route::prefix('reviews')->group(function (){
-            Route::post('/{productId}', [ReviewController::class, 'store'])->name('reviews.store');
-            Route::put('/{review}', [ReviewController::class, 'update'])->name('reviews.update');
-            Route::delete('/{review}', [ReviewController::class, 'destroy'])->name('reviews.destroy');
+    // Reviews
+    Route::prefix('reviews')->name('reviews.')->group(function () {
+        Route::post('/{productId}', [ReviewController::class, 'store'])->name('store');
+        Route::put('/{review}', [ReviewController::class, 'update'])->name('update');
+        Route::delete('/{review}', [ReviewController::class, 'destroy'])->name('destroy');
     });
 
-
-
-
-
-    //billing address
+    // Billing address
     Route::get('/billingaddress/edit', [BillingAddressController::class, 'edit'])->name('user.address.edit');
     Route::post('/billingaddress/update', [BillingAddressController::class, 'update'])->name('user.address.update');
+    Route::post('/billing/update', [BillingAddressController::class, 'update'])->name('billing.update');
+});
 
+/*
+|--------------------------------------------------------------------------
+| Admin area (staff only — guests are sent to /admin/login)
+|--------------------------------------------------------------------------
+*/
+Route::middleware('staff')->group(function () {
+    Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('/dashboard/chart', [DashboardController::class, 'chart'])->name('dashboard.chart');
 
+    // Orders (export must be declared before {order})
+    Route::get('orders', [OrderController::class, 'index'])->name('orders.index');
+    Route::get('orders/export', [OrderController::class, 'export'])->name('orders.export');
+    Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
+    Route::get('orders/{order}/invoice', [OrderController::class, 'invoice'])->name('orders.invoice');
+    Route::patch('orders/{order}/status', [OrderController::class, 'updateStatus'])->name('orders.status');
+    Route::patch('orders/{order}/payment', [OrderController::class, 'updatePayment'])->name('orders.payment');
+    Route::post('orders/{order}/verify-payment', [OrderController::class, 'verifyPayment'])->name('orders.verify-payment');
+
+    // Transactions & sales reporting
+    Route::get('transactions', [TransactionController::class, 'index'])->name('transactions.index');
+    Route::get('transactions/export', [TransactionController::class, 'export'])->name('transactions.export');
+    Route::get('sales', [SalesReportController::class, 'index'])->name('sales.index');
+    Route::get('sales/export', [SalesReportController::class, 'export'])->name('sales.export');
+
+    // Shop customers (registered shoppers)
+    Route::get('shop-customers', [ShopCustomerController::class, 'index'])->name('shop-customers.index');
+    Route::get('shop-customers/{user}', [ShopCustomerController::class, 'show'])->name('shop-customers.show');
+    Route::patch('shop-customers/{user}/toggle', [ShopCustomerController::class, 'toggle'])->name('shop-customers.toggle');
+
+    // Store settings
+    Route::get('settings', [SettingsController::class, 'index'])->name('settings.index');
+    Route::put('settings', [SettingsController::class, 'update'])->name('settings.update');
+
+    // Users, roles & permissions
+    Route::resource('roles', RoleController::class);
+    Route::resource('users', UserController::class);
+    Route::resource('permissions', PermissionController::class);
+    Route::get('/overview/{id}', [OverviewController::class, 'show'])->name('user.overview');
+    Route::get('/settings/{id}', [OverviewController::class, 'show'])->name('user.settings')->whereNumber('id');
+    Route::get('/adduser/{id}', [RoleController::class, 'adduser'])->name('roles.adduser');
+    Route::post('/updateuserrole', [RoleController::class, 'updateuserrole'])->name('roles.updateuserrole');
+    Route::delete('/userid/{userid}/roleid/{roleid}', [RoleController::class, 'removeuserrole'])->name('roles.removeuserrole');
+
+    // Catalogue
+    Route::resource('category', CategoryController::class);
+    Route::delete('/deletecategory/{id}', [CategoryController::class, 'destroy']);
+    Route::resource('brand', BrandController::class);
+    Route::delete('/deletebrand/{id}', [BrandController::class, 'destroy']);
+    Route::resource('product', ProductController::class);
+    Route::post('/upload-images', [ProductController::class, 'uploadImages'])->name('upload.images');
+    Route::resource('tag', TagController::class);
+    Route::delete('/deletetag/{id}', [TagController::class, 'destroy']);
+    Route::resource('unit', UnitController::class);
+    Route::delete('/deleteunit/{id}', [UnitController::class, 'destroy']);
+    Route::resource('variant', VariantController::class);
+    Route::delete('/deletevariant/{id}', [VariantController::class, 'destroy']);
+    Route::resource('store', WarehouseController::class);
+    Route::delete('/deletestore/{id}', [WarehouseController::class, 'destroy']);
+    Route::get('stocks', [StockController::class, 'index'])->name('stocks.index');
+    Route::post('stocks', [StockController::class, 'store'])->name('stocks.store');
+
+    // Point of sale
+    Route::get('pos', [PosController::class, 'index'])->name('pos.index');
+    Route::post('pos', [PosController::class, 'store'])->name('pos.store');
+
+    // Older module URLs now point at the modules that replaced them.
+    Route::redirect('customer', '/shop-customers')->name('customer.index');
+    Route::redirect('customers', '/shop-customers')->name('customers.index');
+    Route::redirect('invoice', '/orders')->name('invoice.index');
+    Route::redirect('report', '/sales')->name('report.index');
+    Route::redirect('return', '/orders?status=refunded')->name('return.index');
+    Route::redirect('payments', '/transactions')->name('payments.index');
 });

@@ -8,29 +8,21 @@ class BillingAddressController extends Controller
 {
     public function edit()
     {
-        $address = auth()->user()->billingAddress()->first() ?? new BillingAddress();
-        return view('frontend.billing-address.edit', compact('address'));
+        return redirect()->to(route('account') . '#address');
     }
 
     public function update(Request $request)
     {
-        $request->validate([
+        $data = $request->validate([
             'street' => 'required|string|max:255',
-            'city' => 'required|string|max:100',
-            'state' => 'required|string|max:100',
-            'zip' => 'required|string|max:20',
-            'phone' => 'nullable|string|max:20',
+            'city'   => 'required|string|max:100',
+            'state'  => 'required|string|max:100',
+            'zip'    => 'nullable|string|max:20',
+            'phone'  => 'nullable|string|max:30',
         ]);
-
-        try {
-            auth()->user()->billingAddress()->updateOrCreate(
-                ['user_id' => auth()->id()],
-                $request->only('street', 'city', 'state', 'zip', 'phone')
-            );
-
-            return redirect()->route('user.dashboard')->with('success', 'Address updated successfully!');
-        } catch (\Exception $e) {
-            return redirect()->back()->with('error', 'Error updating address: ' . $e->getMessage());
-        }
+        $data['zip'] = $data['zip'] ?? '';
+        $data['phone'] = $data['phone'] ?? ($request->user()->phone ?? '');
+        $request->user()->billingAddress()->updateOrCreate(['user_id' => $request->user()->id], $data);
+        return redirect()->to(route('account') . '#address')->with('success', 'Address saved.');
     }
 }

@@ -1,45 +1,46 @@
 <?php
+
 namespace App\Http\Controllers\Auth;
 
 use App\Http\Controllers\Controller;
+use Illuminate\Foundation\Auth\AuthenticatesUsers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Validation\ValidationException;
 
+/**
+ * Staff login at /admin/login. Customer accounts are refused here.
+ */
 class AdminLoginController extends Controller
 {
+    use AuthenticatesUsers;
+
+    public function __construct()
+    {
+        $this->middleware('guest')->except('logout');
+    }
+
     public function showLoginForm()
     {
-        return view('auth.login');
+        return view('auth.admin.login');
     }
 
-    public function login(Request $request)
+    protected function authenticated(Request $request, $user)
     {
-        $request->validate([
-            'email' => 'required|email',
-            'password' => 'required'
-        ]);
-
-        Log::info('Login attempt for email: ' . $request->email);
-        // Attempt authentication without role condition
-        if (Auth::attempt(['email' => $request->email, 'password' => $request->password])) {
-            $user = Auth::user();
-           // Log::info('Login successful for user: ' . $user->id . ', Roles: ' . json_encode($user->getRoleNames()) . ', Table Role: ' . $user->role);
-            if ($user->hasRole('Admin') || $user->hasRole === 'Super Admin') {
-                Log::info('Redirecting to admin dashboard');
-                return redirect()->route('dashboard');
-            }
-            Log::info('Redirecting to user dashboard');
-            return redirect()->route('user.dashboard');
+        if (!$user->isStaff()) {
+            Auth::logout();
+            $request->session()->invalidate();
+            $request->session()->regenerateToken();
+            throw ValidationException::withMessages([
+                $this->username() => 'This account does not have admin access. Customers should sign in from the shop login.',
+            ]);
         }
 
-        Log::warning('Login failed for email: ' . $request->email);
-        return back()->withErrors(['email' => 'Invalid credentials']);
-    }
+        if (isset($user->is_active) && !$user->is_active) {
+            Auth::logout();
+            throw ValidationException::withMessages([$this->username() => 'Your account has been deactivated.']);
+        }
 
-    public function logout()
-    {
-        Auth::logout();
-        return redirect('/login');
+        return redirect()->intended(route('dashboard'));
     }
 }

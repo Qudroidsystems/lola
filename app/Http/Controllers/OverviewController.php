@@ -2,70 +2,26 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Order;
+use App\Models\OrderStatusHistory;
 use App\Models\User;
 use Illuminate\Http\Request;
+use Spatie\Permission\Models\Role;
 
+/** Staff profile page (own profile, or another staff member's for admins). */
 class OverviewController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function show(Request $request, string $id)
     {
-        //
-    }
+        $user = User::with('roles.permissions')->findOrFail($id);
+        $isSelf = $user->id === $request->user()->id;
+        abort_unless($isSelf || $request->user()->can('user-edit'), 403);
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
-    }
+        $roles = Role::whereNotIn('name', User::CUSTOMER_ROLES)->orderBy('name')->get();
+        $activity = class_exists(OrderStatusHistory::class)
+            ? OrderStatusHistory::with('order:id,order_number')->where('user_id', $user->id)->latest()->take(10)->get()
+            : collect();
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
-    {
-        //
-    }
-
-    /**
-     * Display the specified resource.
-     */
-   public function show(string $id)
-    {
-        $user = User::findOrFail($id);
-        $userroles = $user->roles ?? collect();
-
-        // Use the actual relationship name 'staffId'
-        $userbio = $user->staffId;  // ← this is what you defined
-
-        return view('users.overview', compact('user', 'userroles', 'userbio'));
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        //
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        //
-    }
-
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        //
+        return view('users.overview', compact('user', 'isSelf', 'roles', 'activity'));
     }
 }

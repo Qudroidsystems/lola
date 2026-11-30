@@ -1,78 +1,55 @@
 @extends('frontend.master')
+@section('title', 'Thank you for your order')
 
 @section('content')
-    <!-- Page Title -->
-    <div id="page-title-area">
-        <div class="container">
-            <div class="row">
-                <div class="col-12 text-center">
-                    <div class="page-title-content">
-                        <h1>Order Placed!</h1>
-                        <ul class="breadcrumb">
-                            <li><a href="{{ route('home') }}">Home</a></li>
-                            <li><a href="{{ route('cart.index') }}">Cart</a></li>
-                            <li class="active">Success</li>
-                        </ul>
-                    </div>
+<section class="section">
+    <div class="container" style="max-width:780px">
+        <div class="text-center mb-4">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-3" style="width:80px;height:80px;background:#ecfdf3;color:#16a34a;font-size:40px"><i class="ri-check-line"></i></div>
+            <h1 class="display-5">Thank you, {{ \Illuminate\Support\Str::before($order->customer_name, ' ') }}!</h1>
+            <p class="text-muted fs-5">Your order <b class="text-dark">{{ $order->order_number }}</b> has been received.</p>
+        </div>
+
+        @if($order->isPaid())
+            <div class="alert alert-success rounded-4 d-flex gap-2"><i class="ri-secure-payment-line fs-4"></i><div><b>Payment confirmed.</b> We're preparing your order and will let you know when it ships.</div></div>
+        @elseif($order->payment_method === 'bank_transfer')
+            <div class="alert alert-info rounded-4">
+                <b>Please complete your bank transfer</b> of <b>{{ money($order->total) }}</b>:
+                <div class="mt-2">{{ store_setting('bank_name') }} · {{ store_setting('bank_account_name') }} · <b>{{ store_setting('bank_account_number') }}</b></div>
+                <div class="small mt-1">Use <b>{{ $order->order_number }}</b> as the reference. We'll confirm as soon as it arrives.</div>
+            </div>
+        @elseif(in_array($order->payment_method, ['paystack', 'stripe']))
+            <div class="alert alert-warning rounded-4 d-flex flex-wrap gap-2 align-items-center"><i class="ri-time-line fs-4"></i><div class="flex-grow-1">We're waiting for payment confirmation.</div><a href="{{ route('checkout.pay', $order) }}" class="btn btn-ink btn-sm">Pay now</a></div>
+        @else
+            <div class="alert alert-light border rounded-4">You'll pay on delivery. We'll contact you on <b>{{ $order->phone }}</b> to confirm.</div>
+        @endif
+
+        @if($whatsappUrl)
+            <a href="{{ $whatsappUrl }}" target="_blank" rel="noopener" class="btn btn-lg w-100 mb-4 text-white" style="background:#25d366"><i class="ri-whatsapp-line me-1"></i> Confirm my order on WhatsApp</a>
+        @endif
+
+        <div class="card-soft">
+            <div class="d-flex justify-content-between mb-2"><h4 class="font-serif mb-0">Order summary</h4><span class="text-muted small">{{ $order->created_at->format('d M Y, H:i') }}</span></div>
+            @foreach($order->items as $item)
+                <div class="mini-line">
+                    <img src="{{ product_image($item->product->thumbnail ?? null) }}" alt="">
+                    <div class="flex-grow-1 min-w-0"><div class="fw-medium text-truncate">{{ $item->name }}</div><div class="small text-muted">{{ $item->quantity }} × {{ money($item->price) }}</div></div>
+                    <div class="fw-semibold">{{ money($item->line_total) }}</div>
                 </div>
+            @endforeach
+            <div class="summary-row mt-2"><span>Subtotal</span><span>{{ money($order->subtotal) }}</span></div>
+            <div class="summary-row"><span>Delivery</span><span>{{ (float) $order->shipping > 0 ? money($order->shipping) : 'Free' }}</span></div>
+            @if((float) $order->tax > 0)<div class="summary-row"><span>Tax</span><span>{{ money($order->tax) }}</span></div>@endif
+            <div class="summary-row summary-total"><span>Total</span><span>{{ money($order->total) }}</span></div>
+            <div class="row mt-3 small">
+                <div class="col-sm-6"><div class="text-muted text-uppercase fw-semibold mb-1" style="font-size:11px;letter-spacing:1px">Delivering to</div>{{ $order->name }}<br>{{ $order->address }}<br>{{ collect([$order->city, $order->state])->filter()->implode(', ') }}</div>
+                <div class="col-sm-6 mt-3 mt-sm-0"><div class="text-muted text-uppercase fw-semibold mb-1" style="font-size:11px;letter-spacing:1px">Payment</div>{{ $order->payment_method_label }} · {{ $order->payment_status_label }}</div>
             </div>
         </div>
-    </div>
-
-    <!-- Success Content -->
-    <div id="page-content-wrapper" class="p-9">
-        <div class="container text-center">
-            <div class="row justify-content-center">
-                <div class="col-lg-8">
-                    <div class="success-wrapper bg-white p-5 rounded shadow-sm border">
-                        @if (session('success'))
-                            <div class="alert alert-success mb-4">
-                                {{ session('success') }}
-                            </div>
-                        @endif
-
-                        <h2 class="mb-4 text-success">Thank You for Your Order! 🎉</h2>
-                        <p class="lead mb-5">
-                            Your order has been placed successfully.<br>
-                            Please chat with the seller on WhatsApp to confirm payment and delivery details.
-                        </p>
-
-                        <!-- Auto-redirect WhatsApp button -->
-                        <a href="{{ session('whatsapp_url') }}" id="whatsapp-redirect-btn" class="btn btn-success btn-lg d-flex align-items-center justify-content-center gap-3 mx-auto" target="_blank">
-                            <i class="fab fa-whatsapp fa-2x"></i>
-                            <span>Open WhatsApp Chat Now</span>
-                        </a>
-
-                        <div class="mt-4">
-                            <small class="text-muted">
-                                Redirecting in <span id="countdown">5</span> seconds...
-                            </small>
-                        </div>
-
-                        <p class="mt-5">
-                            <a href="{{ route('shop') }}" class="text-primary">Continue Shopping</a> |
-                            <a href="{{ route('user.dashboard') }}" class="text-primary">View Orders</a>
-                        </p>
-                    </div>
-                </div>
-            </div>
+        <div class="d-flex flex-wrap gap-2 justify-content-center mt-4">
+            <a href="{{ route('account.orders.show', $order) }}" class="btn btn-ink">Track this order</a>
+            <a href="{{ route('shop') }}" class="btn btn-outline-ink">Continue shopping</a>
         </div>
     </div>
-
-    <script>
-        // Auto-redirect to WhatsApp after 5 seconds
-        let seconds = 5;
-        const countdownEl = document.getElementById('countdown');
-        const whatsappBtn = document.getElementById('whatsapp-redirect-btn');
-
-        const timer = setInterval(() => {
-            seconds--;
-            countdownEl.textContent = seconds;
-
-            if (seconds <= 0) {
-                clearInterval(timer);
-                window.open(whatsappBtn.href, '_blank');
-            }
-        }, 1000);
-    </script>
+</section>
 @endsection

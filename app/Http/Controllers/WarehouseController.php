@@ -3,116 +3,55 @@
 namespace App\Http\Controllers;
 
 use App\Models\Warehouse;
-use App\Models\Product;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class WarehouseController extends Controller
 {
-    /**
-     * Display a listing of the warehouses.
-     */
     public function index()
     {
-        $warehouses = Warehouse::all();
-        return view('store.index')->with('warehouses',$warehouses);
+        $warehouses = Warehouse::withCount('products')->orderBy('name')->get();
+        return view('store.index', compact('warehouses'));
     }
 
-    /**
-     * Show the form for creating a new warehouse.
-     */
-    public function create()
+    public function create() { return redirect()->route('store.index'); }
+    public function edit(string $id) { return redirect()->route('store.index'); }
+    public function show(string $id) { return redirect()->route('store.index'); }
+
+    private function rules(?int $id = null): array
     {
-        return view('store.add');
+        return [
+            'name'     => ['required', 'string', 'max:255', Rule::unique('warehouses', 'name')->ignore($id)],
+            'location' => ['nullable', 'string', 'max:255'],
+            'capacity' => ['nullable', 'integer', 'min:0'],
+            'status'   => ['required', 'in:Active,Inactive'],
+        ];
     }
 
-    /**
-     * Store a newly created warehouse in storage.
-     */
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255', 'unique:warehouses,name'], // Array format
-            'location' => 'nullable|string', // String format
-            'capacity' => ['required', 'integer', 'min:0'], // Array format
-            'status' => ['required', 'string'], // Array format
-        ]);
-
-        Warehouse::create($validated);
-
-        return redirect()->route('store.index')->with('success', 'Warehouse created successfully!');
+        $data = $request->validate($this->rules());
+        $data['capacity'] = $data['capacity'] ?? 0;
+        Warehouse::create($data);
+        return back()->with('success', 'Store created.');
     }
 
-    /**
-     * Display the specified warehouse.
-     */
-    public function show(Warehouse $warehouse)
-    {
-        $warehouse->load('products');
-        return view('warehouses.show', compact('warehouse'));
-    }
-
-    /**
-     * Show the form for editing the specified warehouse.
-     */
-    public function edit(string $id)
-    {
-
-         // Find the warehouse by ID
-         $warehouse = Warehouse::findOrFail($id);
-        return view('store.edit', compact('warehouse'));
-    }
-
-    /**
-     * Update the specified warehouse in storage.
-     */
     public function update(Request $request, string $id)
     {
-        $validated = $request->validate([
-            'name' => ['required', 'string', 'max:255', 'unique:warehouses,name'], // Array format
-            'location' => 'nullable|string', // String format
-            'capacity' => ['required', 'integer', 'min:0'], // Array format
-            'status' => ['required', 'string'], // Array format
-        ]);
-        // Find the warehouse by ID
         $warehouse = Warehouse::findOrFail($id);
-
-        $warehouse->update($validated);
-
-        return redirect()->route('store.index')->with('success', 'Warehouse updated successfully!');
+        $data = $request->validate($this->rules($warehouse->id));
+        $data['capacity'] = $data['capacity'] ?? 0;
+        $warehouse->update($data);
+        return back()->with('success', 'Store updated.');
     }
 
-    /**
-     * Remove the specified warehouse from storage.
-     */
     public function destroy(string $id)
     {
-        
-
-        $warehouse = warehouse::find($id);
-
+        $warehouse = Warehouse::find($id);
         if (!$warehouse) {
-            return response()->json(['success' => false, 'message' => 'warehouse not found.']);
+            return response()->json(['success' => false, 'message' => 'Store not found.'], 404);
         }
-    
         $warehouse->delete();
-    
-        return response()->json(['success' => true, 'message' => 'Warehouse deleted successfully.']);
-    }
-
-    /**
-     * Add or update a product in a warehouse.
-     */
-    public function addProduct(Request $request, Warehouse $warehouse)
-    {
-        $validated = $request->validate([
-            'product_id' => 'required|exists:products,id',
-            'quantity' => 'required|integer|min:0',
-        ]);
-
-        $warehouse->products()->syncWithoutDetaching([
-            $validated['product_id'] => ['quantity' => $validated['quantity']],
-        ]);
-
-        return redirect()->back()->with('success', 'Product added/updated in the warehouse successfully!');
+        return response()->json(['success' => true, 'message' => 'Store deleted.']);
     }
 }

@@ -11,9 +11,10 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('payments', function (Blueprint $table) {
-            $table->unsignedBigInteger('customer_id')->nullable()->change();
-        });
+        // Raw SQL so this works without doctrine/dbal.
+        if (\Illuminate\Support\Facades\DB::getDriverName() === 'mysql') {
+            \Illuminate\Support\Facades\DB::statement('ALTER TABLE payments MODIFY customer_id BIGINT UNSIGNED NULL');
+        }
     }
 
     /**

@@ -2,181 +2,128 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Http\Controllers\Controller;
 use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\Rules\Password;
 use Spatie\Permission\Models\Role;
-use DB;
-use Hash;
-use Illuminate\Support\Arr;
-use Illuminate\View\View;
-use Illuminate\Http\RedirectResponse;
 
+/** Staff accounts (anyone with an admin-area role). */
 class UserController extends Controller
 {
-
-
-    function __construct()
+    public function __construct()
     {
-         $this->middleware('permission:user-list|user-create|user-edit|user-delete', ['only' => ['index','store']]);
-         $this->middleware('permission:user-create', ['only' => ['create','store']]);
-         $this->middleware('permission:user-edit', ['only' => ['edit','update']]);
-         $this->middleware('permission:user-delete', ['only' => ['destroy']]);
+        $this->middleware('permission:user-list|user-create|user-edit|user-delete', ['only' => ['index']]);
+        $this->middleware('permission:user-create', ['only' => ['create', 'store']]);
+        $this->middleware('permission:user-edit', ['only' => ['edit', 'update']]);
+        $this->middleware('permission:user-delete', ['only' => ['destroy']]);
     }
 
-
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function index(Request $request): View
+    private function staffRoles()
     {
-        $data = User::latest()->paginate(5);
-        $roles = Role::pluck('name','name')->all();
-        $role_permissions = Role::with('permissions')->get();
-
-        return view('users.index',compact('data'))
-            ->with('i', ($request->input('page', 1) - 1) * 5)
-            ->with('roles',$roles)
-            ->with('role_perm',$role_permissions);
+        return Role::whereNotIn('name', User::CUSTOMER_ROLES)->orderBy('name')->get();
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create(): View
+    public function index(Request $request)
     {
-        $roles = Role::pluck('name','name')->all();
-        return view('users.create',compact('roles'));
+        $q = User::staff()->with('roles');
+        if ($request->filled('q')) {
+            $term = '%' . trim($request->q) . '%';
+            $q->where(fn ($w) => $w->where('name', 'like', $term)->orWhere('email', 'like', $term));
+        }
+        if ($request->filled('role')) {
+            $q->whereHas('roles', fn ($r) => $r->where('name', $request->role));
+        }
+        $users = $q->orderBy('name')->paginate(20)->withQueryString();
+        $roles = $this->staffRoles();
+
+        return view('users.index', compact('users', 'roles'));
     }
 
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(Request $request): RedirectResponse
+    public function create()
     {
-        // $this->validate($request, [
-        //     'name' => 'required',
-        //     'email' => 'required|email|unique:users,email',
-        //     'password' => 'required|same:confirm-password',
-        //     'roles' => 'required'
-        // ]);
-
-        $input = $request->all();
-        $input['password'] = Hash::make($input['password']);
-        $user = User::create($input);
-
-        $user->assignRole($request->input('roles'));
-
-        return redirect()->route('users.index')
-                        ->with('success','User created successfully');
+        return redirect()->route('users.index');
     }
 
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function show($id): View
+    public function show($id)
     {
-        $user = User::find($id);
-        $userroles = $user->roles->all();
-        $userbio = $user->bio;
-        return view('users.overview',compact('user'),
-        compact('userroles'))
-        ->with("userbio",$userbio);
+        return redirect()->route('user.overview', $id);
     }
 
-
-
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function edit($id): View
+    public function edit($id)
     {
-        $user = User::find($id);
-        $roles = Role::pluck('name','name')->all();
-        $userRole = $user->roles->pluck('name','name')->all();
-
-        return view('users.edit',compact('user','roles','userRole'));
+        return redirect()->route('user.overview', $id);
     }
 
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, $id): RedirectResponse
+    public function store(Request $request)
     {
-        $this->validate($request, [
-            'name' => 'required',
-            'email' => 'required|email|unique:users,email,'.$id,
-            'password' => 'same:confirm-password',
-            'roles' => 'required'
+        $data = $request->validate([
+            'name'     => 'required|string|max:255',
+            'email'    => 'required|email|max:255|unique:users,email',
+            'phone'    => 'nullable|string|max:30',
+            'password' => ['required', 'confirmed', Password::min(8)->letters()->numbers()],
+            'roles'    => 'required|array|min:1',
+            'roles.*'  => ['string', Rule::exists('roles', 'name'), Rule::notIn(User::CUSTOMER_ROLES)],
         ]);
 
+        $user = User::create([
+            'name'     => $data['name'],
+            'email'    => strtolower($data['email']),
+            'phone'    => $data['phone'] ?? null,
+            'password' => Hash::make($data['password']),
+            'role'     => 'admin',
+        ]);
+        $user->syncRoles($data['roles']);
 
-        $input = $request->all();
-        if(!empty($input['password'])){
-            $input['password'] = Hash::make($input['password']);
-        }else{
-            $input = Arr::except($input,array('password'));
+        return back()->with('success', "{$user->name} can now sign in at " . route('admin.login') . '.');
+    }
+
+    public function update(Request $request, $id)
+    {
+        $user = User::findOrFail($id);
+        $data = $request->validate([
+            'name'     => 'required|string|max:255',
+            'email'    => ['required', 'email', 'max:255', Rule::unique('users', 'email')->ignore($user->id)],
+            'phone'    => 'nullable|string|max:30',
+            'password' => ['nullable', 'confirmed', Password::min(8)->letters()->numbers()],
+            'roles'    => 'sometimes|array|min:1',
+            'roles.*'  => ['string', Rule::exists('roles', 'name')],
+            'is_active'=> 'sometimes|boolean',
+        ]);
+
+        $user->fill(collect($data)->only(['name', 'email', 'phone'])->all());
+        if (!empty($data['password'])) {
+            $user->password = Hash::make($data['password']);
+        }
+        if ($request->has('is_active') && $user->id !== $request->user()->id) {
+            $user->is_active = $request->boolean('is_active');
+        }
+        $user->save();
+
+        if (isset($data['roles'])) {
+            if ($user->id === $request->user()->id && $user->hasRole('Super Admin') && !in_array('Super Admin', $data['roles'], true)) {
+                return back()->with('error', 'You cannot remove your own Super Admin role.');
+            }
+            $user->syncRoles($data['roles']);
         }
 
-        $user = User::find($id);
-        $user->update($input);
-        DB::table('model_has_roles')->where('model_id',$id)->delete();
-
-        $user->assignRole($request->input('roles'));
-
-        return redirect()->route('users.index')
-                        ->with('success','User updated successfully');
+        return back()->with('success', 'Staff account updated.');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy($id): RedirectResponse
+    public function destroy(Request $request, $id)
     {
-        User::find($id)->delete();
-        return redirect()->route('users.index')
-                        ->with('success','User deleted successfully');
+        $user = User::find($id);
+        if (!$user) {
+            return response()->json(['success' => false, 'message' => 'User not found.'], 404);
+        }
+        if ($user->id === $request->user()->id) {
+            return response()->json(['success' => false, 'message' => 'You cannot delete your own account.'], 422);
+        }
+        if ($user->hasRole('Super Admin') && User::role('Super Admin')->count() <= 1) {
+            return response()->json(['success' => false, 'message' => 'You cannot delete the last Super Admin.'], 422);
+        }
+        $user->delete();
+        return response()->json(['success' => true, 'message' => 'Staff account deleted.']);
     }
-
-     // delete user
-     public function delete($id)
-     {
-         $delete = User::destroy($id);
-
-         // check data deleted or not
-         if ($delete == 1) {
-             $success = true;
-             $message = "User deleted successfully";
-         } else {
-             $success = true;
-             $message = "User not found";
-         }
-
-         //  return response
-         return response()->json([
-             'success' => $success,
-             'message' => $message,
-         ]);
-     }
 }

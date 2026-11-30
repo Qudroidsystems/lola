@@ -2,54 +2,58 @@
 
 namespace App\Providers;
 
-use App\Models\User;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\ServiceProvider;
+use App\Services\CartService;
+use App\Support\Store;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\View;
-use Illuminate\Support\Facades\Log;
+use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
-        //
+        require_once app_path('Support/helpers.php');
+
+        $this->app->scoped(CartService::class, fn () => new CartService());
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        \Stripe\Stripe::setApiKey(config('services.stripe.secret'));
+        Paginator::useBootstrapFive();
 
-        View::composer('frontend.master', function ($view) {
-            $cartCount = 0;
-            $cartItems = collect();
-            $cartTotal = 0;
-
-            if (auth()->check()) {
-                Log::info('View Composer: User ID = ' . auth()->id());
-                try {
-                    $cartItems = auth()->user()->cartItems()->with('product')->get();
-                    $cartCount = $cartItems->sum('quantity');
-                    $cartTotal = $cartItems->sum(function ($item) {
-                        return $item->quantity * $item->product->sale_price;
-                    });
-                } catch (\Exception $e) {
-                    Log::error('View Composer Error: ' . $e->getMessage());
-                }
-            } else {
-                Log::info('View Composer: No authenticated user');
+        // Storefront header: mini cart + store identity.
+        View::composer(['frontend.*', 'layouts.auth'], function ($view) {
+            $cart = app(CartService::class);
+            try {
+                $lines = $cart->lines();
+            } catch (\Throwable $e) {
+                $lines = collect();
             }
-
+            $req = request();
+            if (!$req->attributes->has('_wish_ids')) {
+                try {
+                    $req->attributes->set('_wish_ids', auth()->check() ? auth()->user()->wishlistItems()->pluck('product_id')->all() : []);
+                } catch (\Throwable $e) {
+                    $req->attributes->set('_wish_ids', []);
+                }
+            }
+            $wishIds = $req->attributes->get('_wish_ids');
             $view->with([
-                'cartCount' => $cartCount,
-                'cartItems' => $cartItems,
-                'cartTotal' => $cartTotal
+                'wishIds'   => $wishIds,
+                'cartLines' => $lines,
+                'cartCount' => (int) $lines->sum('quantity'),
+                'cartTotal' => (float) $lines->sum('line_total'),
+                'storeName' => Store::name(),
             ]);
+        });
+
+        // Available in every view (admin + shop).
+        View::composer('*', function ($view) {
+            $req = request();
+            if (!$req->attributes->has('_store_name')) {
+                $req->attributes->set('_store_name', Store::name());
+            }
+            $view->with('storeName', $req->attributes->get('_store_name'));
         });
     }
 }

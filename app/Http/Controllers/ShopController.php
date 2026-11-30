@@ -2,115 +2,83 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Models\Product;
-use App\Models\Category;
 use App\Models\Brand;
+use App\Models\Category;
+use App\Models\Product;
+use Illuminate\Http\Request;
+
 class ShopController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
     public function index(Request $request)
     {
-                $products = Product::with(['tags', 'brands'])
-                    ->when($request->search, function($query) use ($request) {
-                        $query->where('name', 'like', '%'.$request->search.'%')
-                            ->orWhere('description', 'like', '%'.$request->search.'%');
-                    })
-                    ->when($request->category, function($query) use ($request) {
-                        $query->whereHas('categories', function($q) use ($request) {
-                            $q->where('slug', $request->category);
-                        });
-                    })
-                    ->when($request->brand, function($query) use ($request) {
-                        $query->whereHas('brands', function($q) use ($request) {
-                            $q->where('slug', $request->brand);
-                        });
-                    })
-                    ->when($request->price, function($query) use ($request) {
-                        $price = explode('-', $request->price);
-                        $query->whereBetween('base_price', [$price[0], $price[1]]);
-                    })
-                    ->when($request->sort, function($query) use ($request) {
-                        switch ($request->sort) {
-                            case 'name_asc':
-                                $query->orderBy('name', 'asc');
-                                break;
-                            case 'name_desc':
-                                $query->orderBy('name', 'desc');
-                                break;
-                            case 'price_asc':
-                                $query->orderBy('base_price', 'asc');
-                                break;
-                            case 'price_desc':
-                                $query->orderBy('base_price', 'desc');
-                                break;
-                            default:
-                                $query->latest();
-                        }
-                    }, function($query) {
-                        $query->latest();
-                    })
-                    ->paginate(12);
+        $q = Product::published()->withAvg('reviews', 'rating')->withCount('reviews');
 
-                // Get filter data for sidebar
-                $categories = Category::withCount('products')->get();
-                $brands = Brand::withCount('products')->get();
+        if ($term = trim((string) $request->query('search', $request->query('q', '')))) {
+            $q->where(fn ($w) => $w->where('name', 'like', "%{$term}%")->orWhere('description', 'like', "%{$term}%")->orWhere('sku', 'like', "%{$term}%"));
+        }
+        if ($request->filled('category')) {
+            $q->whereHas('categories', fn ($c) => $c->where('slug', $request->category)->orWhere('categories.id', $request->category));
+        }
+        if ($request->filled('brand')) {
+            $q->whereHas('brands', fn ($b) => $b->where('slug', $request->brand));
+        }
+        if ($request->filled('tag')) {
+            $q->whereHas('tags', fn ($t) => $t->where('tags.id', $request->tag));
+        }
+        // Effective price = sale price when it is lower, otherwise regular price.
+        $priceSql = 'CASE WHEN sale_price > 0 AND sale_price < base_price THEN sale_price ELSE base_price END';
+        if ($request->filled('min')) {
+            $q->whereRaw("$priceSql >= CAST(? AS DECIMAL(12,2))", [(float) $request->min]);
+        }
+        if ($request->filled('max')) {
+            $q->whereRaw("$priceSql <= CAST(? AS DECIMAL(12,2))", [(float) $request->max]);
+        }
+        if ($request->boolean('in_stock')) {
+            $q->where('stock', '>', 0);
+        }
+        if ($request->boolean('sale')) {
+            $q->where('sale_price', '>', 0)->whereColumn('sale_price', '<', 'base_price');
+        }
 
-                return view('frontend.shop', compact('products', 'categories', 'brands'));
-     }
+        match ($request->query('sort', 'newest')) {
+            'price_asc'  => $q->orderByRaw("$priceSql asc"),
+            'price_desc' => $q->orderByRaw("$priceSql desc"),
+            'name_asc'   => $q->orderBy('name'),
+            'popular'    => $q->withSum(['orderItems as sold' => fn ($oi) => $oi->whereHas('order', fn ($o) => $o->revenue())], 'quantity')->orderByDesc('sold'),
+            'rating'     => $q->orderByDesc('reviews_avg_rating'),
+            default      => $q->orderByDesc('is_featured')->latest(),
+        };
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
-        //
+        $products = $q->paginate(12)->withQueryString();
+        $categories = Category::where('status', 'published')->withCount(['products' => fn ($p) => $p->published()])->orderBy('name')->get();
+        $brands = Brand::withCount(['products' => fn ($p) => $p->published()])->orderBy('name')->get()->filter(fn ($b) => $b->products_count > 0);
+        $activeCategory = $request->filled('category') ? $categories->first(fn ($c) => $c->slug === $request->category || (string) $c->id === $request->category) : null;
+        $priceRange = Product::published()->selectRaw("MIN($priceSql) as lo, MAX($priceSql) as hi")->first();
+
+        if ($request->ajax() && $request->boolean('partial')) {
+            return view('frontend.partials.product-grid', compact('products'));
+        }
+
+        return view('frontend.shop', compact('products', 'categories', 'brands', 'activeCategory', 'priceRange'));
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
-    {
-        //
-    }
-
-    /**
-     * Display the specified resource.
-     */
     public function show(string $id)
     {
-            // Find the product by ID and load related data
-            $product = Product::with(['categories', 'brands', 'units', 'warehouses', 'images', 'reviews.user'])
-            ->findOrFail($id);
+        $product = Product::with(['categories', 'brands', 'tags', 'images', 'reviews' => fn ($r) => $r->latest()->with('user:id,name,avatar')])
+            ->withAvg('reviews', 'rating')->findOrFail($id);
 
-            // Return the product details view
-            return view('frontend.singleProduct', compact('product'));
-    }
+        $isStaff = auth()->check() && auth()->user()->isStaff();
+        abort_unless($product->is_published || $isStaff, 404);
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        //
-    }
+        $related = Product::published()->where('id', '!=', $product->id)
+            ->whereHas('categories', fn ($c) => $c->whereIn('categories.id', $product->categories->pluck('id')))
+            ->withAvg('reviews', 'rating')->inRandomOrder()->take(4)->get();
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        //
-    }
+        $userReview = auth()->check() ? $product->reviews->firstWhere('user_id', auth()->id()) : null;
+        $canReview = auth()->check() && auth()->user()->orders()->revenue()->whereHas('items', fn ($i) => $i->where('product_id', $product->id))->exists();
+        $inWishlist = auth()->check() && auth()->user()->wishlistItems()->where('product_id', $product->id)->exists();
+        $inCart = app(\App\Services\CartService::class)->quantityOf($product->id);
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
-    {
-        //
+        return view('frontend.singleProduct', compact('product', 'related', 'userReview', 'canReview', 'inWishlist', 'inCart'));
     }
 }

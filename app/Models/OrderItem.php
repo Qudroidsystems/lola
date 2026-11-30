@@ -9,12 +9,7 @@ class OrderItem extends Model
 {
     use HasFactory;
 
-    protected $fillable = [
-        'order_id',
-        'product_id',
-        'quantity',
-        'price',
-    ];
+    protected $fillable = ['order_id', 'product_id', 'product_name', 'sku', 'quantity', 'price', 'cost_price'];
 
     public function order()
     {
@@ -24,5 +19,15 @@ class OrderItem extends Model
     public function product()
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function getLineTotalAttribute(): float
+    {
+        return (float) $this->price * (int) $this->quantity;
+    }
+
+    public function getNameAttribute(): string
+    {
+        return $this->product_name ?: ($this->product->name ?? 'Deleted product');
     }
 }

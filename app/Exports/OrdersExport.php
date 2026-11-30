@@ -2,18 +2,15 @@
 
 namespace App\Exports;
 
-use App\Models\Order;
 use Maatwebsite\Excel\Concerns\FromCollection;
+use Maatwebsite\Excel\Concerns\ShouldAutoSize;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 
-class OrdersExport implements FromCollection, WithHeadings, WithMapping
+class OrdersExport implements FromCollection, WithHeadings, WithMapping, ShouldAutoSize
 {
-    protected $orders;
-
-    public function __construct($orders)
+    public function __construct(protected $orders)
     {
-        $this->orders = $orders;
     }
 
     public function collection()
@@ -23,29 +20,29 @@ class OrdersExport implements FromCollection, WithHeadings, WithMapping
 
     public function headings(): array
     {
-        return [
-            'Order ID',
-            'Customer Name',
-            'Email',
-            'Phone',
-            'Total',
-            'Status',
-            'Items Count',
-            'Created At',
-        ];
+        return ['Order', 'Date', 'Customer', 'Email', 'Phone', 'City', 'State', 'Items', 'Subtotal', 'Shipping', 'Tax', 'Total', 'Currency', 'Status', 'Payment status', 'Payment method', 'Paid at'];
     }
 
     public function map($order): array
     {
         return [
-            '#' . str_pad($order->id, 6, '0', STR_PAD_LEFT),
-            $order->name ?? $order->user?->name ?? 'Guest',
-            $order->email,
+            $order->order_number ?? $order->id,
+            $order->created_at?->format('Y-m-d H:i'),
+            $order->customer_name,
+            $order->customer_email,
             $order->phone,
-            'RM ' . number_format($order->total, 2),
-            ucfirst($order->status),
-            $order->items->count(),
-            $order->created_at->format('d M Y H:i'),
+            $order->city,
+            $order->state,
+            (int) $order->items->sum('quantity'),
+            (float) $order->subtotal,
+            (float) $order->shipping,
+            (float) $order->tax,
+            (float) $order->total,
+            $order->currency,
+            $order->status_label,
+            $order->payment_status_label,
+            $order->payment_method_label,
+            $order->paid_at?->format('Y-m-d H:i'),
         ];
     }
 }

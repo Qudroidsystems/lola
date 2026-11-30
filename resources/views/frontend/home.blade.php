@@ -1,194 +1,110 @@
 @extends('frontend.master')
+@section('title', 'Handmade jewellery & accessories')
+
 @section('content')
-@if ($errors->any())
-        <div class="alert alert-danger">
-            <strong>Whoops!</strong> There were some problems with your input.<br><br>
-            <ul>
-                @foreach ($errors->all() as $error)
-                    <li>{{ $error }}</li>
-                @endforeach
-            </ul>
-        </div>
-        @endif
-
-        @if (\Session::has('status'))
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
-            {{ \Session::get('status') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-        @endif
-        @if (\Session::has('success'))
-            <div class="alert alert-success alert-dismissible fade show" role="alert">
-            {{ \Session::get('success') }}
-            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-            </div>
-            @endif
-            <!--== Banner // Slider Area Start ==-->
-            <section id="banner-area" class="banner__2">
-                <div class="ruby-container">
-                    <div class="row">
-                        <div class="col-lg-12">
-                            <div id="banner-carousel" class="owl-carousel">
-                                <!-- Banner Single Carousel Start -->
-                                <div class="single-carousel-wrap home_6_slide_1">
-                                    <div class="banner-caption text-center text-lg-start">
-                                        <p><h2>LorlahTate</h2></p>
-                                        <h3>Wearable Crafts<br> </h3>
-                                        <p>Elevate your elegance with our exquisite LorlahTate necklace, crafted with precision to enhance your royal charm.</p>
-                                        <a href="#" class="btn-long-arrow">Learn More</a>
-                                    </div>
-                                </div>
-                                <!-- Banner Single Carousel End -->
-
-                                <!-- Banner Single Carousel Start -->
-                                <div class="single-carousel-wrap home_6_slide_2">
-                                    <div class="banner-caption text-center text-lg-start">
-                                        <p><h2>LorlahTate</h2></p>
-                                        <h3>Wearable Crafts <br></h3>
-                                        <p>Discover timeless beauty with the LorlahTate necklace, designed to make every moment sparkle with sophistication.</p>
-                                        <a href="#" class="btn-long-arrow">Learn More</a>
-                                    </div>
-                                </div>
-                                <!-- Banner Single Carousel End -->
-                            </div>
-                        </div>
-                    </div>
+<section class="hero">
+    <div class="container py-5">
+        <div class="row align-items-center g-5 py-lg-4">
+            <div class="col-lg-6">
+                <span class="hero-eyebrow"><i class="ri-sparkling-2-line"></i> New collection</span>
+                <h1>Jewellery made to<br><em>feel like royalty.</em></h1>
+                <p class="lead">Handcrafted beaded necklaces, earrings and bracelets — rooted in Nigerian heritage and made for every day.</p>
+                <div class="d-flex flex-wrap gap-2 mt-4">
+                    <a href="{{ route('shop') }}" class="btn btn-ink btn-lg">Shop the collection</a>
+                    <a href="{{ route('about') }}" class="btn btn-outline-ink btn-lg">Our story</a>
                 </div>
-            </section>
-            <!--== Banner Slider End ==-->
-
-<!--== New Products Area Start ==-->
-<section id="new-products-area" class="p-9">
-    <div class="ruby-container">
-        <div class="row">
-            <div class="col-lg-12 text-center">
-                <div class="section-title">
-                    <h2>New Products</h2>
-                    <p>Discover our latest collection of stunning and unique jewelry pieces.</p>
+                <div class="d-flex gap-4 mt-5 small text-muted">
+                    <span><i class="ri-hand-heart-line text-dark"></i> Handmade</span>
+                    <span><i class="ri-secure-payment-line text-dark"></i> Secure checkout</span>
+                    <span><i class="ri-truck-line text-dark"></i> Fast delivery</span>
                 </div>
             </div>
-        </div>
-
-        <div class="row">
-            <div class="col-lg-12">
-                <div class="products-wrapper">
-                    <div class="new-products-carousel owl-carousel">
-                        @foreach($newProducts as $product)
-                        <!-- Single Product Item -->
-                        <div class="single-product-item text-center">
-                            <figure class="product-thumb">
-                                <a href="{{ route('shop.show', $product->id) }}">
-                                    @if($product->thumbnail)
-                                    <img src="{{ asset($product->thumbnail) }}"
-                                         alt="{{ $product->name }}"
-                                         class="img-fluid">
-                                    @else
-                                    <div class="img-placeholder"></div>
-                                    @endif
-                                </a>
-                            </figure>
-
-                            <div class="product-details">
-                                <h2><a href="{{ route('product.show', $product->id) }}">{{ $product->name }}</a></h2>
-                                <span class="rating">
-                                    @for($i = 1; $i <= 5; $i++)
-                                        @if($i <= $product->rating)
-                                            <i class="fa fa-star"></i>
-                                        @else
-                                            <i class="fa fa-star-o"></i>
-                                        @endif
-                                    @endfor
-                                </span>
-                                <span class="price">
-                                    @if($product->on_sale)
-                                        <del>RM {{ number_format($product->base_price, 2) }}</del>
-                                        RM {{ number_format($product->sale_price, 2) }}
-                                    @else
-                                        RM {{ number_format($product->base_price, 2) }}
-                                    @endif
-                                </span>
-                                <form action="{{ route('cart.store', $product->id ) }}" method="POST">
-                                    @csrf
-                                    <input type="hidden" name="product_id" value="{{ $product->id }}">
-                                    <button type="submit" class="btn btn-add-to-cart">+ Add to Cart</button>
-                                </form>
-
-                                @if($product->is_new)
-                                    <span class="product-bedge">New</span>
-                                @endif
-                                @if($product->on_sale)
-                                    <span class="product-bedge sale">Sale</span>
-                                @endif
-                            </div>
-
-                            <div class="product-meta">
-                                <button type="button"
-                                        data-bs-toggle="modal"
-                                        data-bs-target="#quickView-{{ $product->id }}">
-                                    <span data-bs-toggle="tooltip" title="Quick View">
-                                        <i class="fa fa-compress"></i>
-                                    </span>
-                                </button>
-                                <form action="{{ route('wishlist.store', $product->id) }}" method="POST">
-                                    @csrf
-                                    <input type="hidden" name="product_id" value="{{ $product->id }}">
-                                    <button type="submit" class="btn-link" data-bs-toggle="tooltip" title="Add to Wishlist">
-                                        <i class="fa fa-heart-o"></i>
-                                    </button>
-                                </form>
-                                <a href="{{ route('compare.add', $product->id) }}"
-                                   data-bs-toggle="tooltip"
-                                   title="Compare"
-                                   class="compare-btn">
-                                    <i class="fa fa-tags"></i>
-                                </a>
-                            </div>
-                        </div>
-                        <!-- Single Product Item -->
-                        @endforeach
-                    </div>
-                </div>
+            <div class="col-lg-6 position-relative">
+                <div class="hero-img"><img src="{{ asset('ruby/ruby/assets/img/about-image.jpeg') }}" alt="Handmade beaded jewellery"></div>
+                <div class="hero-float"><i class="ri-award-line"></i><div><b class="d-block">Crafted since 2010</b><small class="text-muted">Every piece made by hand</small></div></div>
             </div>
         </div>
     </div>
 </section>
-<!--== New Products Area End ==-->
 
-<!-- Quick View Modals -->
-@foreach($newProducts as $product)
-<div class="modal fade" id="quickView-{{ $product->id }}" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <!-- Add quick view content here -->
-            <div class="modal-body">
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-                <div class="row">
-                    @if($product->thumbnail)
-                    <img src="{{ asset($product->thumbnail) }}"
-                         class="img-fluid"
-                         alt="{{ $product->name }}">
-                    @else
-                        <!-- Show placeholder or nothing -->
-                        <img src="{{ asset('images/placeholder.png') }}"
-                            class="img-fluid"
-                            alt="No image available">
-                    @endif
-                    <div class="col-md-6">
-                        <h3>{{ $product->name }}</h3>
-                        <div class="price">
-                            RM {{ number_format($product->base_price, 2) }}
-                            @if($product->on_sale)
-                                <span class="text-danger">RM {{ number_format($product->sale_price, 2) }}</span>
-                            @endif
-                        </div>
-                        <p>{{ $product->description }}</p>
-                        <!-- Add more product details as needed -->
-                    </div>
+@if($featuredCategories->count())
+<section class="section">
+    <div class="container">
+        <div class="section-head">
+            <div><h2>Shop by category</h2><p>Find the piece that tells your story.</p></div>
+            <a href="{{ route('shop') }}" class="link-arrow">View all</a>
+        </div>
+        <div class="row g-3 g-md-4">
+            @foreach($featuredCategories as $cat)
+                <div class="col-6 col-md-4 col-xl-2">
+                    <a href="{{ route('shop', ['category' => $cat->slug]) }}" class="cat-tile">
+                        <img src="{{ $cat->image_url }}" alt="{{ $cat->name }}" loading="lazy">
+                        <span class="cat-label"><b>{{ $cat->name }}</b><span>{{ $cat->products_count }} {{ \Illuminate\Support\Str::plural('piece', $cat->products_count) }}</span></span>
+                    </a>
                 </div>
+            @endforeach
+        </div>
+    </div>
+</section>
+@endif
+
+@if($featured->count())
+<section class="section bg-cream">
+    <div class="container">
+        <div class="section-head"><div><h2>Featured pieces</h2><p>Hand-picked favourites from the studio.</p></div><a href="{{ route('shop') }}" class="link-arrow">Shop all</a></div>
+        <div class="row g-3 g-md-4">
+            @foreach($featured as $product)<div class="col-6 col-md-4 col-xl-3">@include('frontend.partials.product-card')</div>@endforeach
+        </div>
+    </div>
+</section>
+@endif
+
+<section class="section">
+    <div class="container">
+        <div class="section-head"><div><h2>Just arrived</h2><p>The newest additions to the collection.</p></div><a href="{{ route('shop', ['sort' => 'newest']) }}" class="link-arrow">See what's new</a></div>
+        <div class="row g-3 g-md-4">
+            @forelse($newProducts as $product)
+                <div class="col-6 col-md-4 col-xl-3">@include('frontend.partials.product-card')</div>
+            @empty
+                <div class="col-12"><div class="empty-box"><i class="ri-store-2-line"></i><h5 class="font-serif mt-2">New pieces are on the way</h5><p class="text-muted mb-0">Check back soon.</p></div></div>
+            @endforelse
+        </div>
+    </div>
+</section>
+
+<section class="section-sm">
+    <div class="container">
+        <div class="row g-4 align-items-center rounded-5 overflow-hidden mx-0" style="background:#1c1714;color:#f5ede4">
+            <div class="col-lg-6 p-0"><img src="{{ asset('ruby/ruby/assets/img/craft1.jpg') }}" alt="" class="w-100" style="height:100%;max-height:420px;object-fit:cover"></div>
+            <div class="col-lg-6 p-4 p-lg-5">
+                <span class="hero-eyebrow" style="color:#d9b98f">Made by hand</span>
+                <h2 class="display-6 mt-2">Every bead, placed with intention.</h2>
+                <p class="opacity-75">Our artisans thread each piece by hand using premium beads and findings — so no two pieces are ever quite the same.</p>
+                <a href="{{ route('about') }}" class="btn btn-gold mt-2">Meet the makers</a>
             </div>
         </div>
     </div>
-</div>
-@endforeach
-<!--== New Products Area End ==-->
-@endSection
+</section>
+
+@if($onSale->count())
+<section class="section">
+    <div class="container">
+        <div class="section-head"><div><h2>On sale</h2><p>Limited-time prices on selected pieces.</p></div><a href="{{ route('shop', ['sale' => 1]) }}" class="link-arrow">All offers</a></div>
+        <div class="row g-3 g-md-4">
+            @foreach($onSale as $product)<div class="col-6 col-md-3">@include('frontend.partials.product-card')</div>@endforeach
+        </div>
+    </div>
+</section>
+@endif
+
+@if($bestSellers->count())
+<section class="section bg-cream">
+    <div class="container">
+        <div class="section-head"><div><h2>Best sellers</h2><p>What everyone is loving right now.</p></div><a href="{{ route('shop', ['sort' => 'popular']) }}" class="link-arrow">Shop best sellers</a></div>
+        <div class="row g-3 g-md-4">
+            @foreach($bestSellers as $product)<div class="col-6 col-md-3">@include('frontend.partials.product-card')</div>@endforeach
+        </div>
+    </div>
+</section>
+@endif
+@endsection

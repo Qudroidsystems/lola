@@ -1,160 +1,72 @@
 @extends('layouts.master')
-
+@section('title', $user->name)
 @section('content')
-    <!--begin::Main-->
-    <div class="app-main flex-column flex-row-fluid" id="kt_app_main">
-        <!--begin::Content wrapper-->
-        <div class="d-flex flex-column flex-column-fluid">
-
-            <!--begin::Toolbar-->
-            <div id="kt_app_toolbar" class="app-toolbar py-3 py-lg-6">
-                <div id="kt_app_toolbar_container" class="app-container container-xxl d-flex flex-stack">
-                    <!--begin::Page title-->
-                    <div class="page-title d-flex flex-column justify-content-center flex-wrap me-3">
-                        <h1 class="page-heading d-flex text-dark fw-bold fs-3 flex-column justify-content-center my-0">
-                            Account Overview
-                        </h1>
-                        <ul class="breadcrumb breadcrumb-separatorless fw-semibold fs-7 my-0 pt-1">
-                            <li class="breadcrumb-item text-muted">
-                                <a href="{{ route('home') }}" class="text-muted text-hover-primary">Home</a>
-                            </li>
-                            <li class="breadcrumb-item">
-                                <span class="bullet bg-gray-400 w-5px h-2px"></span>
-                            </li>
-                            <li class="breadcrumb-item text-muted">Account</li>
-                        </ul>
+@include('layouts.partials.hero', [
+    'title' => $isSelf ? 'My profile' : $user->name, 'icon' => 'ri-user-settings-line',
+    'subtitle' => $user->email,
+    'back' => route('users.index'), 'backLabel' => 'Staff users',
+    'pills' => array_merge($user->roles->map(fn ($r) => '<i class="ri-shield-check-line"></i> ' . e($r->name))->all(), [
+        '<i class="ri-calendar-line"></i> Joined ' . $user->created_at?->format('d M Y'),
+        '<i class="ri-login-circle-line"></i> ' . ($user->last_login_at ? 'Last sign in ' . $user->last_login_at->diffForHumans() : 'Never signed in'),
+    ]),
+])
+<div class="row g-3">
+    <div class="col-xl-7">
+        <form class="cb-card" method="POST" action="{{ route('users.update', $user->id) }}">
+            @csrf @method('PUT')
+            <div class="cb-card-header"><h5><i class="ri-user-3-line"></i> Details</h5></div>
+            <div class="cb-card-body row g-3">
+                <div class="col-md-6"><label class="form-label fw-semibold">Full name</label><input name="name" class="form-control" value="{{ old('name', $user->name) }}" required></div>
+                <div class="col-md-6"><label class="form-label fw-semibold">Phone</label><input name="phone" class="form-control" value="{{ old('phone', $user->phone) }}"></div>
+                <div class="col-12"><label class="form-label fw-semibold">Email</label><input type="email" name="email" class="form-control" value="{{ old('email', $user->email) }}" required></div>
+                <div class="col-md-6"><label class="form-label fw-semibold">New password</label><input type="password" name="password" class="form-control" autocomplete="new-password" placeholder="Leave blank to keep"></div>
+                <div class="col-md-6"><label class="form-label fw-semibold">Confirm new password</label><input type="password" name="password_confirmation" class="form-control" autocomplete="new-password"></div>
+                @can('user-edit')
+                    <div class="col-12">
+                        <label class="form-label fw-semibold">Roles</label>
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach($roles as $r)
+                                <input type="checkbox" class="btn-check" name="roles[]" value="{{ $r->name }}" id="r{{ $r->id }}" @checked($user->hasRole($r->name))>
+                                <label class="btn btn-sm btn-outline-primary rounded-pill" for="r{{ $r->id }}">{{ $r->name }}</label>
+                            @endforeach
+                        </div>
                     </div>
-                    <!--end::Page title-->
-                </div>
+                    @unless($isSelf)
+                        <div class="col-12">
+                            <input type="hidden" name="is_active" value="0">
+                            <div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="is_active" value="1" id="is_active" @checked($user->is_active ?? true)><label class="form-check-label" for="is_active">Account active (can sign in)</label></div>
+                        </div>
+                    @endunless
+                @endcan
             </div>
-            <!--end::Toolbar-->
-
-            <!--begin::Content-->
-            <div id="kt_app_content" class="app-content flex-column-fluid">
-                <div id="kt_app_content_container" class="app-container container-xxl">
-
-                    @include('users.inc.navbar')
-
-                    @if(is_null($userbio))
-                        <div class="alert alert-info alert-dismissible fade show mb-5" role="alert">
-                            <strong>Profile information is incomplete!</strong><br>
-                            Please <a href="{{ route('user.settings', Auth::user()->id) }}" class="alert-link">complete your biodata</a> to unlock full profile features.
-                            <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                        </div>
-                    @endif
-
-                    <!--begin::details View-->
-                    <div class="card mb-5 mb-xl-10" id="kt_profile_details_view">
-                        <!--begin::Card header-->
-                        <div class="card-header cursor-pointer">
-                            <div class="card-title m-0">
-                                <h3 class="fw-bold m-0">Profile Details</h3>
-                            </div>
-                            <a href="{{ route('user.settings', Auth::user()->id) }}" class="btn btn-sm btn-primary align-self-center">
-                                Edit Profile
-                            </a>
-                        </div>
-                        <!--end::Card header-->
-
-                        <!--begin::Card body-->
-                        <div class="card-body p-9">
-                            <!--begin::Row-->
-                            <div class="row mb-7">
-                                <label class="col-lg-4 fw-semibold text-muted">Full Name</label>
-                                <div class="col-lg-8">
-                                    <span class="fw-bold fs-6 text-gray-800">
-                                        {{ $userbio?->firstname ?? 'Not set' }}
-                                        {{ $userbio?->lastname ?? '' }}
-                                        {{ $userbio?->othernames ?? '' }}
-                                    </span>
-                                </div>
-                            </div>
-                            <!--end::Row-->
-
-                            <!--begin::Input group-->
-                            <div class="row mb-7">
-                                <label class="col-lg-4 fw-semibold text-muted">Address</label>
-                                <div class="col-lg-8 fv-row">
-                                    <span class="fw-semibold text-gray-800 fs-6">
-                                        {{ $userbio?->address ?? 'Not provided' }}
-                                    </span>
-                                </div>
-                            </div>
-                            <!--end::Input group-->
-
-                            <!--begin::Input group-->
-                            <div class="row mb-7">
-                                <label class="col-lg-4 fw-semibold text-muted">
-                                    Contact Phone
-                                    <span class="ms-1" data-bs-toggle="tooltip" title="Phone number must be active">
-                                        <i class="ki-duotone ki-information fs-7"><span class="path1"></span><span class="path2"></span><span class="path3"></span></i>
-                                    </span>
-                                </label>
-                                <div class="col-lg-8 d-flex align-items-center">
-                                    <span class="fw-bold fs-6 text-gray-800 me-2">
-                                        {{ $userbio?->phone ?? 'Not provided' }}
-                                    </span>
-                                </div>
-                            </div>
-                            <!--end::Input group-->
-
-                            <!--begin::Input group-->
-                            <div class="row mb-7">
-                                <label class="col-lg-4 fw-semibold text-muted">Date of Birth</label>
-                                <div class="col-lg-8">
-                                    <a href="#" class="fw-semibold fs-6 text-gray-800 text-hover-primary">
-                                        {{ $userbio?->dob ?? 'Not set' }}
-                                    </a>
-                                </div>
-                            </div>
-                            <!--end::Input group-->
-
-                            <!--begin::Input group-->
-                            <div class="row mb-7">
-                                <label class="col-lg-4 fw-semibold text-muted">
-                                    Nationality
-                                    <span class="ms-1" data-bs-toggle="tooltip" title="Country of origination">
-                                        <i class="ki-duotone ki-information fs-7"><span class="path1"></span><span class="path2"></span><span class="path3"></span></i>
-                                    </span>
-                                </label>
-                                <div class="col-lg-8">
-                                    <span class="fw-bold fs-6 text-gray-800">
-                                        {{ $userbio?->nationality ?? 'Not specified' }}
-                                    </span>
-                                </div>
-                            </div>
-                            <!--end::Input group-->
-
-                            <!--begin::Input group-->
-                            <div class="row mb-7">
-                                <label class="col-lg-4 fw-semibold text-muted">Gender</label>
-                                <div class="col-lg-8">
-                                    <span class="fw-bold fs-6 text-gray-800">
-                                        {{ $userbio?->gender ?? 'Not specified' }}
-                                    </span>
-                                </div>
-                            </div>
-                            <!--end::Input group-->
-
-                            <!--begin::Input group-->
-                            <div class="row mb-10">
-                                <label class="col-lg-4 fw-semibold text-muted">Marital Status</label>
-                                <div class="col-lg-8">
-                                    <span class="fw-semibold fs-6 text-gray-800">
-                                        {{ $userbio?->maritalstatus ?? 'Not specified' }}
-                                    </span>
-                                </div>
-                            </div>
-                            <!--end::Input group-->
-                        </div>
-                        <!--end::Card body-->
-                    </div>
-                    <!--end::details View-->
-                </div>
-            </div>
-            <!--end::Content-->
-        </div>
-        <!--end::Content wrapper-->
+            <div class="p-3 border-top text-end"><button class="btn btn-primary"><i class="ri-save-3-line me-1"></i> Save</button></div>
+        </form>
     </div>
-    <!--end::Main-->
+    <div class="col-xl-5">
+        <div class="cb-card">
+            <div class="cb-card-header"><h5><i class="ri-key-2-line"></i> What they can do</h5></div>
+            <div class="cb-card-body">
+                @if($user->hasRole('Super Admin'))
+                    <p class="mb-0"><i class="ri-shield-star-line text-warning"></i> <b>Super Admin</b> — full access to everything.</p>
+                @else
+                    @forelse($user->getAllPermissions()->sortBy('name') as $p)
+                        <span class="badge bg-light text-body border me-1 mb-1">{{ $p->name }}</span>
+                    @empty
+                        <p class="text-muted small mb-0">No permissions beyond the basic admin area.</p>
+                    @endforelse
+                @endif
+            </div>
+        </div>
+        <div class="cb-card">
+            <div class="cb-card-header"><h5><i class="ri-history-line"></i> Recent order activity</h5></div>
+            <div class="cb-card-body">
+                @forelse($activity as $a)
+                    <div class="kv"><span>{{ ucfirst($a->status) }} · @if($a->order)<a href="{{ route('orders.show', $a->order_id) }}">{{ $a->order->order_number }}</a>@endif</span><span class="small text-muted">{{ $a->created_at->diffForHumans() }}</span></div>
+                @empty
+                    <p class="text-muted small mb-0">No order updates yet.</p>
+                @endforelse
+            </div>
+        </div>
+    </div>
+</div>
 @endsection

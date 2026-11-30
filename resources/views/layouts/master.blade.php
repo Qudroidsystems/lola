@@ -1,640 +1,285 @@
-<!DOCTYPE html>
-
-<html lang="en" >
-    <!--begin::Head-->
-
+<!doctype html>
+<html lang="en" data-layout="vertical" data-sidebar="dark" data-sidebar-size="lg" data-preloader="disable" data-theme="default" data-topbar="light" data-bs-theme="light">
 <head>
-        <title>ViteMart | Dashboard</title>
-        <meta charset="utf-8"/>
-        <meta name="description" content=" "/>
-        <meta name="keywords" content=""/>
-        <meta name="csrf-token" content="{{ csrf_token() }}">
-        <meta name="viewport" content="width=device-width, initial-scale=1"/>
-
-        <!-- <link rel="shortcut icon" href="{{ asset('html/assets/assets/media/logos/favicon.ico')}}"/> -->
-        <link rel="shortcut icon" href="{{ asset('ruby/ruby/assets/img/favicon.ico')}}" type="image/x-icon"/>
-
-        <!--begin::Fonts(mandatory for all pages)-->
-        <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Inter:300,400,500,600,700"/>
-        <!--end::Fonts-->
-        <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/tagify/4.12.0/tagify.css" />
-        <script src="https://cdnjs.cloudflare.com/ajax/libs/tagify/4.12.0/tagify.min.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
-
-
-        <style>
-
-                .modal-body {
-                    padding: 20px;
-                    background-color: #f8f9fa;
-                    border-radius: 10px;
-                    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-                }
-
-                .icon-head {
-                    margin-bottom: 20px;
-                }
-
-                .icon-head img {
-                    display: inline-block;
-                    border-radius: 5px;
-                }
-
-                .info {
-                    margin-bottom: 20px;
-                }
-
-                .info h6 {
-                    font-size: 18px;
-                    font-weight: bold;
-                    margin-bottom: 5px;
-                    color: #333;
-                }
-
-                .info p {
-                    font-size: 14px;
-                    color: #666;
-                    margin: 2px 0;
-                }
-
-                .tax-invoice h6 {
-                    font-size: 18px;
-                    font-weight: bold;
-                    color: #333;
-                    margin-bottom: 15px;
-                }
-
-                .invoice-user-name {
-                    font-size: 14px;
-                    color: #555;
-                    margin-bottom: 5px;
-                }
-
-                .invoice-user-name span:first-child {
-                    font-weight: bold;
-                }
-
-                .table-fit {
-                    margin-top: 20px;
-                    font-size: 14px;
-                    color: #555;
-                    width: 100%;
-                }
-
-                .table-fit th,
-                .table-fit td {
-                    padding: 5px 10px;
-                }
-
-                .table-fit th {
-                    text-align: left;
-                    font-weight: bold;
-                    border-bottom: 2px solid #ddd;
-                }
-
-                .table-fit td {
-                    text-align: left;
-                    border-bottom: 1px solid #eee;
-                }
-
-                .table-fit .text-end {
-                    text-align: right;
-                }
-
-                .invoice-bar {
-                    margin-top: 30px;
-                }
-
-                .invoice-bar p {
-                    font-size: 12px;
-                    color: #666;
-                    margin: 5px 0;
-                }
-
-                .invoice-bar img {
-                    margin: 10px auto;
-                    display: block;
-                    max-width: 150px;
-                }
-
-                .invoice-bar .btn {
-                    margin-top: 10px;
-                    background-color: #007bff;
-                    color: #fff;
-                    padding: 10px 20px;
-                    border: none;
-                    border-radius: 5px;
-                    text-transform: uppercase;
-                    font-size: 14px;
-                    cursor: pointer;
-                    transition: background-color 0.3s ease;
-                }
-
-                .invoice-bar .btn:hover {
-                    background-color: #0056b3;
-                }
-
-
-                .table-fit {
-                    margin-top: 20px;
-                    font-size: 14px;
-                    color: #555;
-                    width: 100%;
-                }
-
-                .table-fit th,
-                .table-fit td {
-                    padding: 5px 10px;
-                }
-
-                .table-fit th {
-                    text-align: left;
-                    font-weight: bold;
-                    border-bottom: 2px solid #ddd;
-                }
-
-                .table-fit tbody tr:not(:last-child) {
-                    border-bottom: 1px dotted #aaa; /* Dotted line for item rows */
-                }
-
-                .table-fit tbody tr:last-child td {
-                    border: none; /* Remove border for the final subtotal row */
-                }
-
-                .table-fit .text-end {
-                    text-align: right;
-                }
-
-                .table-fit .subtotal-row {
-                    border-top: 1px dotted #aaa; /* Dotted line separating items and subtotal */
-                }
-
-                :root {
-                    --background-light: #ffffff;
-                    --background-dark: #1a1a1a;
-                    --text-light: #000000;
-                    --text-dark: #ffffff;
-                    --secondary-text-light: #555555;
-                    --secondary-text-dark: #bbbbbb;
-                    --border-light: #ddd;
-                    --border-dark: #444;
-                }
-
-                body.light-theme {
-                    background-color: var(--background-light);
-                    color: var(--text-light);
-                }
-
-                body.dark-theme {
-                    background-color: var(--background-dark);
-                    color: var(--text-dark);
-                }
-
-                .table-fit {
-                    margin-top: 20px;
-                    font-size: 14px;
-                    width: 100%;
-                    border-collapse: collapse;
-                }
-
-                .table-fit th,
-                .table-fit td {
-                    padding: 5px 10px;
-                    color: inherit;
-                }
-
-                .table-fit th {
-                    font-weight: bold;
-                    border-bottom: 2px solid var(--border-light);
-                }
-
-                body.dark-theme .table-fit th {
-                    border-bottom: 2px solid var(--border-dark);
-                }
-
-                .table-fit tbody tr:not(:last-child) {
-                    border-bottom: 1px dotted var(--border-light);
-                }
-
-                body.dark-theme .table-fit tbody tr:not(:last-child) {
-                    border-bottom: 1px dotted var(--border-dark);
-                }
-
-                .table-fit .text-end {
-                    text-align: right;
-                }
-
-                .icon-head img, .invoice-bar img {
-                    max-width: 100px;
-                    height: auto;
-                }
-
-                Additional Styling for Secondary Text
-                .info p, .invoice-bar p {
-                    color: var(--secondary-text-light);
-                }
-
-                body.dark-theme .info p,
-                body.dark-theme .invoice-bar p {
-                    color: var(--secondary-text-dark);
-                }
-
-                @media print {
-                    /* Hide all unnecessary elements during print */
-                    body * {
-                        visibility: hidden;
-                    }
-
-                    /* Only show the receipt section */
-                    #receiptContent, #receiptContent * {
-                        visibility: visible;
-                    }
-
-                    /* Adjust the size and layout for printing */
-                    #receiptContent {
-                        width: 280px; /* Small receipt width */
-                        font-size: 12px; /* Smaller font size */
-                        line-height: 1.4; /* Adjust line height for better readability */
-                        margin: 0;
-                        padding: 0;
-                    }
-
-                    /* Customize text elements to fit on the receipt */
-                    #receiptContent .item {
-                        font-size: 10px; /* Smaller text for items */
-                    }
-
-                    /* Reduce margins and padding for printing */
-                    @page {
-                        size: 80mm 160mm; /* A common receipt size */
-                        margin: 0;
-                    }
-
-                    /* Optional: Add a border or box around the receipt for clarity */
-                    #receiptContent {
-                        border: 1px solid #000;
-                        padding: 10px;
-                    }
-                }
-
-
-                @keyframes slideDown {
-            from {
-                opacity: 0;
-                transform: translateY(-20px);
-                max-height: 0;
-            }
-            to {
-                opacity: 1;
-                transform: translateY(0);
-                max-height: 1000px;
-            }
-        }
-
-        @keyframes fadeOut {
-            from {
-                opacity: 1;
-                max-height: 1000px;
-            }
-            to {
-                opacity: 0;
-                max-height: 0;
-            }
-        }
-
-        .table-dropdown {
-            overflow: hidden;
-        }
-
-        .table-dropdown.show {
-            animation: slideDown 0.5s ease-out forwards;
-        }
-
-        .table-dropdown.hide {
-            animation: fadeOut 0.5s ease-out forwards;
-        }
-
-        .image-preview-container {
-            width: 100vw; /* Full viewport width */
-            max-width: 100%;
-            display: flex;
-            flex-wrap: nowrap; /* Ensures images stay in a single row */
-            overflow-x: auto;  /* Allows scrolling if images exceed container width */
-            gap: 10px; /* Space between images */
-            padding: 10px;
-            border: 1px solid #ddd;
-            border-radius: 5px;
-        }
-
-        .preview-wrapper {
-            position: relative;
-            display: inline-block;
-        }
-
-        .preview-img {
-            width: 60px;
-            height: 60px;
-            object-fit: cover;
-            border-radius: 5px;
-            border: 1px solid #ccc;
-        }
-
-        .remove-btn {
-            position: absolute;
-            top: -5px;
-            right: -5px;
-            background: red;
-            color: white;
-            border: none;
-            border-radius: 50%;
-            width: 20px;
-            height: 20px;
-            font-size: 12px;
-            cursor: pointer;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-        }
-
-        </style>
-
-
-
-
-        @if (Route::is('dashboard'))
-             @include('layouts.pages-assets.css.dashboard-css')
-        @endif
-        @if (Route::is('user.dashboard'))
-             @include('layouts.pages-assets.css.dashboard-css')
-        @endif
-        @if (Route::is('users.*'))
-            @include('layouts.pages-assets.css.users-list-css')
-        @endif
-        @if (Route::is('user.overview'))
-            @include('layouts.pages-assets.css.users-list-css')
-        @endif
-        @if (Route::is('user.settings'))
-             @include('layouts.pages-assets.css.users-list-css')
-        @endif
-        @if (Route::is('roles.*'))
-            @include('layouts.pages-assets.css.users-list-css')
-        @endif
-        @if (Route::is('permissions.*'))
-             @include('layouts.pages-assets.css.permission-list-css')
-        @endif
-
-        @if (Route::is('category.*'))
-           @include('layouts.pages-assets.css.users-list-css')
-        @endif
-
-        @if (Route::is('brand.*'))
-            @include('layouts.pages-assets.css.users-list-css')
-        @endif
-
-        @if (Route::is('product.*'))
-             @include('layouts.pages-assets.css.users-list-css')
-        @endif
-
-        @if (Route::is('unit.*'))
-             @include('layouts.pages-assets.css.users-list-css')
-        @endif
-
-        @if (Route::is('tag.*'))
-              @include('layouts.pages-assets.css.users-list-css')
-        @endif
-
-        @if (Route::is('variant.*'))
-             @include('layouts.pages-assets.css.users-list-css')
-        @endif
-
-        @if (Route::is('store.*'))
-             @include('layouts.pages-assets.css.users-list-css')
-        @endif
-
-        @if (Route::is('pos.*'))
-             @include('layouts.pages-assets.css.users-list-css')
-        @endif
-
-        @if (Route::is('customer.*'))
-             @include('layouts.pages-assets.css.users-list-css')
-        @endif
-
-        @if (Route::is('orders.*'))
-             @include('layouts.pages-assets.css.users-list-css')
-        @endif
-
-
-
-            <!--begin::Body-->
-    <body  id="kt_app_body" data-kt-app-layout="dark-sidebar" data-kt-app-header-fixed="true" data-kt-app-sidebar-enabled="true" data-kt-app-sidebar-fixed="true" data-kt-app-sidebar-hoverable="true" data-kt-app-sidebar-push-header="true" data-kt-app-sidebar-push-toolbar="true" data-kt-app-sidebar-push-footer="true" data-kt-app-toolbar-enabled="true"  class="app-default" >
-        <!--begin::Theme mode setup on page load-->
-<script>
-	var defaultThemeMode = "light";
-	var themeMode;
-
-	if ( document.documentElement ) {
-		if ( document.documentElement.hasAttribute("data-bs-theme-mode")) {
-			themeMode = document.documentElement.getAttribute("data-bs-theme-mode");
-		} else {
-			if ( localStorage.getItem("data-bs-theme") !== null ) {
-				themeMode = localStorage.getItem("data-bs-theme");
-			} else {
-				themeMode = defaultThemeMode;
-			}
-		}
-
-		if (themeMode === "system") {
-			themeMode = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-		}
-
-		document.documentElement.setAttribute("data-bs-theme", themeMode);
-	}
-</script>
-
-<!--begin::App-->
-<div class="d-flex flex-column flex-root app-root" id="kt_app_root">
-    <!--begin::Page-->
-    <div class="app-page  flex-column flex-column-fluid " id="kt_app_page">
-
-
-<!--begin::Header-->
-<div id="kt_app_header" class="app-header ">
-
-                        <!--begin::Header container-->
-            <div class="app-container  container-fluid d-flex align-items-stretch justify-content-between " id="kt_app_header_container">
-
-	<!--begin::Sidebar mobile toggle-->
-	<div class="d-flex align-items-center d-lg-none ms-n3 me-1 me-md-2" title="Show sidebar menu">
-		<div class="btn btn-icon btn-active-color-primary w-35px h-35px" id="kt_app_sidebar_mobile_toggle">
-			<i class="ki-duotone ki-abstract-14 fs-2 fs-md-1"><span class="path1"></span><span class="path2"></span></i>		</div>
-	</div>
-	<!--end::Sidebar mobile toggle-->
-
-
-	<!--begin::Mobile logo-->
-	<div class="d-flex align-items-center flex-grow-1 flex-lg-grow-0">
-		<a href="assets/index.html')}}" class="d-lg-none">
-			<img alt="Logo" src="{{ asset('html/assets/assets/media/logos/default-small.svg')}}" class="h-30px"/>
-		</a>
-	</div>
-	<!--end::Mobile logo-->
-
-<!--begin::Header wrapper-->
-<div class="d-flex align-items-stretch justify-content-between flex-lg-grow-1" id="kt_app_header_wrapper">
-
-<!--begin::Menu wrapper-->
-<div
-    class="
-        app-header-menu
-        app-header-mobile-drawer
-        align-items-stretch
-    "
-
-    data-kt-drawer="true"
-	data-kt-drawer-name="app-header-menu"
-	data-kt-drawer-activate="{default: true, lg: false}"
-	data-kt-drawer-overlay="true"
-	data-kt-drawer-width="250px"
-	data-kt-drawer-direction="end"
-	data-kt-drawer-toggle="#kt_app_header_menu_toggle"
-
-    data-kt-swapper="true"
-    data-kt-swapper-mode="{default: 'append', lg: 'prepend'}"
-    data-kt-swapper-parent="{default: '#kt_app_body', lg: '#kt_app_header_wrapper'}"
->
-
-</div>
-<!--end::Menu wrapper-->
-
-
-@include('layouts.inc.header')
-
-<!--begin::Wrapper-->
-<div class="app-wrapper  flex-column flex-row-fluid " id="kt_app_wrapper">
-
-                @include('layouts.inc.sidebar')
-
-
-
-                @yield('content')
-
-
-
-</div>
-<!--end::Content wrapper-->
-<!--begin::Footer-->
-<div id="kt_app_footer" class="app-footer " >
-            <!--begin::Footer container-->
-        <div class="app-container  container-fluid d-flex flex-column flex-md-row flex-center flex-md-stack py-3 ">
-            <!--begin::Copyright-->
-<div class="text-dark order-2 order-md-1">
-    <span class="text-muted fw-semibold me-1">2023&copy;</span>
-    <a href="#" target="_blank" class="text-gray-800 text-hover-primary">Powered By Qudroid Systems</a>
-</div>
-<!--end::Copyright-->
-
-<!--begin::Menu-->
-<ul class="menu menu-gray-600 menu-hover-primary fw-semibold order-1">
-    <li class="menu-item">
-        <a href="#" target="_blank" class="menu-link px-2">
-        About
-       </a>
-    <li>
-</ul>
-<!--end::Menu-->
-     </div>
-        <!--end::Footer container-->
+    <meta charset="utf-8">
+    <title>@yield('title', $pagetitle ?? 'Admin') | {{ $storeName ?? config('app.name') }} Admin</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="robots" content="noindex, nofollow">
+    <link rel="icon" href="{{ \App\Support\Store::logoUrl() }}">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com/">
+    <link rel="preconnect" href="https://fonts.gstatic.com/" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@700&family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <link href="{{ asset('admin-theme/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link href="{{ asset('admin-theme/css/icons.min.css') }}" rel="stylesheet">
+    <link href="{{ asset('admin-theme/css/app.min.css') }}" rel="stylesheet">
+    <link href="{{ asset('admin-theme/css/custom.min.css') }}" rel="stylesheet">
+    <script src="{{ asset('admin-theme/js/layout.js') }}"></script>
+    <script src="{{ asset('admin-theme/js/portal-theme.js') }}"></script>
+    <link href="{{ asset('admin-theme/libs/sweetalert2/sweetalert2.min.css') }}" rel="stylesheet">
+    <link href="{{ asset('admin-theme/css/cb-ui.css') }}" rel="stylesheet">
+    <link href="{{ asset('admin-theme/css/portal-theme.css') }}" rel="stylesheet">
+    <link href="{{ asset('admin-theme/css/lola-admin.css') }}?v={{ @filemtime(public_path('admin-theme/css/lola-admin.css')) }}" rel="stylesheet">
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    @stack('styles')
+</head>
+
+<body class="cb-ui">
+@php
+    $authUser = auth()->user();
+    $navPending = \App\Models\Order::where('status', 'pending')->count();
+    $navToShip = \App\Models\Order::where('payment_status', 'paid')->where('status', 'processing')->count();
+    $navLowStock = \App\Models\Product::lowStock()->count();
+    $navAlerts = $navPending + $navToShip + $navLowStock;
+    $is = fn (...$patterns) => request()->routeIs(...$patterns);
+@endphp
+
+<div id="layout-wrapper">
+
+    {{-- ========== SIDEBAR ========== --}}
+    <div class="app-menu navbar-menu">
+        <div class="navbar-brand-box">
+            <a href="{{ route('dashboard') }}" class="logo logo-dark">
+                <span class="logo-sm"><img src="{{ \App\Support\Store::logoUrl() }}" alt="" class="brand-logo-sm"></span>
+                <span class="logo-lg brand-lockup"><img src="{{ \App\Support\Store::logoUrl() }}" alt="" class="brand-logo"><span>{{ $storeName }}</span></span>
+            </a>
+            <a href="{{ route('dashboard') }}" class="logo logo-light">
+                <span class="logo-sm"><img src="{{ \App\Support\Store::logoUrl() }}" alt="" class="brand-logo-sm"></span>
+                <span class="logo-lg brand-lockup"><img src="{{ \App\Support\Store::logoUrl() }}" alt="" class="brand-logo"><span>{{ $storeName }}</span></span>
+            </a>
+            <button type="button" class="btn btn-sm p-0 fs-3xl header-item float-end btn-vertical-sm-hover" id="vertical-hover">
+                <i class="ri-record-circle-line"></i>
+            </button>
+        </div>
+
+        <div id="scrollbar">
+            <div class="container-fluid">
+                <div id="two-column-menu"></div>
+                <ul class="navbar-nav" id="navbar-nav">
+                    <li class="menu-title"><span>Overview</span></li>
+                    <li class="nav-item">
+                        <a class="nav-link menu-link {{ $is('dashboard') ? 'active' : '' }}" href="{{ route('dashboard') }}">
+                            <i class="ri-dashboard-2-line"></i> <span>Dashboard</span>
+                        </a>
+                    </li>
+
+                    <li class="menu-title"><span>Sales</span></li>
+                    <li class="nav-item">
+                        <a class="nav-link menu-link {{ $is('orders.*') ? 'active' : '' }}" href="{{ route('orders.index') }}">
+                            <i class="ri-shopping-bag-3-line"></i> <span>Orders</span>
+                            @if($navPending)<span class="badge rounded-pill bg-danger ms-auto">{{ $navPending }}</span>@endif
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link menu-link {{ $is('transactions.*') ? 'active' : '' }}" href="{{ route('transactions.index') }}">
+                            <i class="ri-bank-card-line"></i> <span>Transactions</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link menu-link {{ $is('pos.*') ? 'active' : '' }}" href="{{ route('pos.index') }}">
+                            <i class="ri-store-3-line"></i> <span>Point of sale</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link menu-link {{ $is('sales.*') ? 'active' : '' }}" href="{{ route('sales.index') }}">
+                            <i class="ri-line-chart-line"></i> <span>Sales report</span>
+                        </a>
+                    </li>
+
+                    <li class="menu-title"><span>Catalogue</span></li>
+                    @php $catOpen = $is('product.*', 'stocks.*', 'category.*', 'brand.*', 'tag.*', 'unit.*', 'variant.*', 'store.*'); @endphp
+                    <li class="nav-item">
+                        <a class="nav-link menu-link {{ $catOpen ? '' : 'collapsed' }}" href="#sidebarCatalogue" data-bs-toggle="collapse" role="button" aria-expanded="{{ $catOpen ? 'true' : 'false' }}">
+                            <i class="ri-t-shirt-2-line"></i> <span>Products</span>
+                        </a>
+                        <div class="collapse menu-dropdown {{ $catOpen ? 'show' : '' }}" id="sidebarCatalogue">
+                            <ul class="nav nav-sm flex-column">
+                                <li class="nav-item"><a href="{{ route('product.index') }}" class="nav-link {{ $is('product.index', 'product.edit', 'product.show') && !request('stock') ? 'active' : '' }}">All products</a></li>
+                                <li class="nav-item"><a href="{{ route('product.create') }}" class="nav-link {{ $is('product.create') ? 'active' : '' }}">Add product</a></li>
+                                <li class="nav-item"><a href="{{ route('product.index', ['stock' => 'low']) }}" class="nav-link {{ request('stock') === 'low' ? 'active' : '' }}">Low stock @if($navLowStock)<span class="badge bg-warning-subtle text-warning ms-1">{{ $navLowStock }}</span>@endif</a></li>
+                                <li class="nav-item"><a href="{{ route('stocks.index') }}" class="nav-link {{ $is('stocks.*') ? 'active' : '' }}">Stock movements</a></li>
+                                <li class="nav-item"><a href="{{ route('category.index') }}" class="nav-link {{ $is('category.*') ? 'active' : '' }}">Categories</a></li>
+                                <li class="nav-item"><a href="{{ route('brand.index') }}" class="nav-link {{ $is('brand.*') ? 'active' : '' }}">Brands</a></li>
+                                <li class="nav-item"><a href="{{ route('tag.index') }}" class="nav-link {{ $is('tag.*') ? 'active' : '' }}">Tags</a></li>
+                                <li class="nav-item"><a href="{{ route('variant.index') }}" class="nav-link {{ $is('variant.*') ? 'active' : '' }}">Variants</a></li>
+                                <li class="nav-item"><a href="{{ route('unit.index') }}" class="nav-link {{ $is('unit.*') ? 'active' : '' }}">Units</a></li>
+                                <li class="nav-item"><a href="{{ route('store.index') }}" class="nav-link {{ $is('store.*') ? 'active' : '' }}">Stores / warehouses</a></li>
+                            </ul>
+                        </div>
+                    </li>
+
+                    <li class="menu-title"><span>People</span></li>
+                    <li class="nav-item">
+                        <a class="nav-link menu-link {{ $is('shop-customers.*') ? 'active' : '' }}" href="{{ route('shop-customers.index') }}">
+                            <i class="ri-user-heart-line"></i> <span>Customers</span>
+                        </a>
+                    </li>
+                    @php $usersOpen = $is('users.*', 'roles.*', 'permissions.*', 'user.overview', 'user.settings'); @endphp
+                    <li class="nav-item">
+                        <a class="nav-link menu-link {{ $usersOpen ? '' : 'collapsed' }}" href="#sidebarUsers" data-bs-toggle="collapse" role="button" aria-expanded="{{ $usersOpen ? 'true' : 'false' }}">
+                            <i class="ri-shield-user-line"></i> <span>Staff &amp; access</span>
+                        </a>
+                        <div class="collapse menu-dropdown {{ $usersOpen ? 'show' : '' }}" id="sidebarUsers">
+                            <ul class="nav nav-sm flex-column">
+                                <li class="nav-item"><a href="{{ route('users.index') }}" class="nav-link {{ $is('users.*') ? 'active' : '' }}">Staff users</a></li>
+                                <li class="nav-item"><a href="{{ route('roles.index') }}" class="nav-link {{ $is('roles.*') ? 'active' : '' }}">Roles</a></li>
+                                <li class="nav-item"><a href="{{ route('permissions.index') }}" class="nav-link {{ $is('permissions.*') ? 'active' : '' }}">Permissions</a></li>
+                            </ul>
+                        </div>
+                    </li>
+
+                    <li class="menu-title"><span>Store</span></li>
+                    <li class="nav-item">
+                        <a class="nav-link menu-link {{ $is('settings.*') ? 'active' : '' }}" href="{{ route('settings.index') }}">
+                            <i class="ri-settings-4-line"></i> <span>Store settings</span>
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link menu-link" href="{{ route('home') }}" target="_blank" rel="noopener">
+                            <i class="ri-store-2-line"></i> <span>View shop</span> <i class="ri-external-link-line ms-auto fs-sm opacity-50"></i>
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="sidebar-footer">
+            <div class="sidebar-footer-user">
+                @if($authUser->avatar_url)
+                    <img src="{{ $authUser->avatar_url }}" alt="">
+                @else
+                    <span class="sidebar-footer-avatar-initials">{{ $authUser->initials }}</span>
+                @endif
+                <div class="sidebar-footer-user-info">
+                    <div class="sidebar-footer-user-name">{{ $authUser->name }}</div>
+                    <div class="sidebar-footer-user-role">{{ $authUser->roles->first()->name ?? 'Staff' }}</div>
+                </div>
+            </div>
+            <form method="POST" action="{{ route('logout') }}">
+                @csrf
+                <button type="submit" class="sidebar-logout-btn"><i class="mdi mdi-logout"></i><span>Sign out</span></button>
+            </form>
+        </div>
+        <div class="sidebar-background"></div>
     </div>
-<!--end::Footer-->
-     </div>
-    <!--end:::Main-->
-  </div>
-        <!--end::Wrapper-->
-     </div>
-    <!--end::Page-->
+    <div class="vertical-overlay" id="vertical-overlay"></div>
+
+    {{-- ========== TOPBAR ========== --}}
+    <header id="page-topbar">
+        <div class="layout-width">
+            <div class="navbar-header">
+                <div class="d-flex align-items-center">
+                    <button type="button" class="btn btn-sm px-3 fs-16 header-item vertical-menu-btn topnav-hamburger shadow-none" id="topnav-hamburger-icon" aria-label="Toggle menu">
+                        <span class="hamburger-icon"><span></span><span></span><span></span></span>
+                    </button>
+                    <form class="app-search d-none d-md-block" action="{{ route('orders.index') }}" method="GET" role="search">
+                        <div class="position-relative">
+                            <input type="search" class="form-control" name="q" placeholder="Find an order, customer, email…" value="{{ request()->routeIs('orders.index') ? request('q') : '' }}" autocomplete="off">
+                            <span class="mdi mdi-magnify search-widget-icon"></span>
+                        </div>
+                    </form>
+                </div>
+
+                <div class="d-flex align-items-center gap-1">
+                    <a href="{{ route('home') }}" target="_blank" rel="noopener" class="btn btn-sm btn-soft-secondary d-none d-sm-inline-flex align-items-center gap-1 me-2">
+                        <i class="ri-store-2-line"></i> View shop
+                    </a>
+
+                    <button type="button" class="btn btn-icon btn-topbar btn-ghost-dark rounded-circle" id="theme-toggle-btn" title="Toggle dark mode" aria-label="Toggle dark mode">
+                        <i class="ri-moon-line fs-3xl" id="theme-icon"></i>
+                    </button>
+
+                    <div class="dropdown topbar-head-dropdown header-item">
+                        <button type="button" class="btn btn-icon btn-topbar btn-ghost-dark rounded-circle position-relative" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Notifications">
+                            <i class="ri-notification-3-line fs-3xl"></i>
+                            @if($navAlerts)<span class="position-absolute topbar-badge fs-3xs translate-middle badge rounded-pill bg-danger">{{ $navAlerts }}</span>@endif
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-lg dropdown-menu-end p-0">
+                            <div class="p-3 border-bottom"><h6 class="m-0 fs-md">Needs attention</h6></div>
+                            <div class="list-group list-group-flush">
+                                <a href="{{ route('orders.index', ['status' => 'pending']) }}" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3">
+                                    <span class="avatar-xs"><span class="avatar-title rounded-circle bg-warning-subtle text-warning"><i class="ri-time-line"></i></span></span>
+                                    <span class="flex-grow-1">New / pending orders</span><span class="badge bg-warning">{{ $navPending }}</span>
+                                </a>
+                                <a href="{{ route('orders.index', ['status' => 'processing', 'payment_status' => 'paid']) }}" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3">
+                                    <span class="avatar-xs"><span class="avatar-title rounded-circle bg-info-subtle text-info"><i class="ri-truck-line"></i></span></span>
+                                    <span class="flex-grow-1">Paid, ready to ship</span><span class="badge bg-info">{{ $navToShip }}</span>
+                                </a>
+                                <a href="{{ route('product.index', ['stock' => 'low']) }}" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3">
+                                    <span class="avatar-xs"><span class="avatar-title rounded-circle bg-danger-subtle text-danger"><i class="ri-error-warning-line"></i></span></span>
+                                    <span class="flex-grow-1">Low stock products</span><span class="badge bg-danger">{{ $navLowStock }}</span>
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="dropdown ms-sm-2 header-item topbar-user">
+                        <button type="button" class="btn shadow-none" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false">
+                            <span class="d-flex align-items-center">
+                                @if($authUser->avatar_url)
+                                    <img class="rounded-circle header-profile-user" src="{{ $authUser->avatar_url }}" alt="">
+                                @else
+                                    <span class="avatar-xs"><span class="avatar-title rounded-circle bg-primary text-white fw-semibold">{{ $authUser->initials }}</span></span>
+                                @endif
+                                <span class="text-start ms-xl-2">
+                                    <span class="d-none d-xl-inline-block ms-1 fw-medium user-name-text">{{ $authUser->name }}</span>
+                                    <span class="d-none d-xl-block ms-1 fs-xs text-muted user-name-sub-text">{{ $authUser->roles->first()->name ?? 'Staff' }}</span>
+                                </span>
+                            </span>
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end">
+                            <h6 class="dropdown-header">Signed in as {{ $authUser->email }}</h6>
+                            <a class="dropdown-item" href="{{ route('user.overview', $authUser->id) }}"><i class="mdi mdi-account-circle text-muted fs-lg align-middle me-1"></i> My profile</a>
+                            <a class="dropdown-item" href="{{ route('settings.index') }}"><i class="mdi mdi-cog-outline text-muted fs-lg align-middle me-1"></i> Store settings</a>
+                            <div class="dropdown-divider"></div>
+                            <form method="POST" action="{{ route('logout') }}">
+                                @csrf
+                                <button class="dropdown-item" type="submit"><i class="mdi mdi-logout text-muted fs-lg align-middle me-1"></i> Sign out</button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    {{-- ========== CONTENT ========== --}}
+    <div class="main-content">
+        <div class="page-content">
+            <div class="container-fluid">
+                @include('layouts.partials.flash')
+                @yield('content')
+            </div>
+        </div>
+        <footer class="footer">
+            <div class="container-fluid">
+                <div class="row">
+                    <div class="col-sm-6">{{ now()->year }} © {{ $storeName }}</div>
+                    <div class="col-sm-6"><div class="text-sm-end d-none d-sm-block">Built by <a href="https://qudroids.com" target="_blank" rel="noopener" class="fw-semibold">Qudroid Systems</a></div></div>
+                </div>
+            </div>
+        </footer>
+    </div>
 </div>
-<!--end::App-->
 
+<button class="btn btn-dark btn-icon" id="back-to-top" aria-label="Back to top"><i class="ri-arrow-up-line"></i></button>
+<div id="preloader"><div id="status"><div class="spinner-border text-primary avatar-sm" role="status"><span class="visually-hidden">Loading...</span></div></div></div>
 
-<!--begin::Scrolltop-->
-<div id="kt_scrolltop" class="scrolltop" data-kt-scrolltop="true">
-	<i class="ki-duotone ki-arrow-up"><span class="path1"></span><span class="path2"></span></i></div>
-<!--end::Scrolltop-->
-
-
-
-        <!--begin::Javascript-->
-        <script>
-            // var hostUrl = "{{ asset('html/assets/assets/index.html')}}";
-              </script>
-
-
-        @if (Route::is('dashboard'))
-             @include('layouts.pages-assets.js.dashboard-js')
-        @endif
-        @if (Route::is('user.dashboard'))
-             @include('layouts.pages-assets.js.dashboard-js')
-        @endif
-        @if (Route::is('users.*'))
-              @include('layouts.pages-assets.js.users-list-js')
-        @endif
-        @if (Route::is('user.overview'))
-              @include('layouts.pages-assets.js.users-list-js')
-        @endif
-        @if (Route::is('user.settings'))
-             @include('layouts.pages-assets.js.users-list-js')
-        @endif
-        @if (Route::is('roles.*'))
-             @include('layouts.pages-assets.js.role-list-js')
-        @endif
-        @if (Route::is('permissions.*'))
-             @include('layouts.pages-assets.js.permissions-list-js')
-        @endif
-
-        @if (Route::is('category.*'))
-             @include('layouts.pages-assets.js.category-list-js')
-        @endif
-
-        @if (Route::is('product.*'))
-           @include('layouts.pages-assets.js.product-list-js')
-        @endif
-
-        @if (Route::is('unit.*'))
-            @include('layouts.pages-assets.js.unit-list-js')
-        @endif
-
-        @if (Route::is('tag.*'))
-             @include('layouts.pages-assets.js.tag-list-js')
-        @endif
-
-        @if (Route::is('brand.*'))
-             @include('layouts.pages-assets.js.brand-list-js')
-        @endif
-
-        @if (Route::is('variant.*'))
-             @include('layouts.pages-assets.js.variant-list-js')
-        @endif
-
-        @if (Route::is('store.*'))
-             @include('layouts.pages-assets.js.store-list-js')
-        @endif
-
-        @if (Route::is('pos.*'))
-             @include('layouts.pages-assets.js.pos-list-js')
-        @endif
-
-
-        @if (Route::is('customer.*'))
-             @include('layouts.pages-assets.js.pos-list-js')
-        @endif
-        @if (Route::is('orders.*'))
-             @include('layouts.pages-assets.js.pos-list-js')
-        @endif
-
-
-
-  <!--end::Custom Javascript-->
-
-
-     </body>
+<script src="{{ asset('admin-theme/libs/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+<script src="{{ asset('admin-theme/libs/simplebar/simplebar.min.js') }}"></script>
+<script src="{{ asset('admin-theme/js/app.js') }}"></script>
+<script src="{{ asset('admin-theme/libs/sweetalert2/sweetalert2.min.js') }}"></script>
+<script>
+    window.Lola = {
+        csrf: document.querySelector('meta[name="csrf-token"]').content,
+        currency: @json(\App\Support\Store::symbol()),
+        reopen: @json($errors->any() ? old('_modal') : null),
+        flash: {!! json_encode(array_filter(['success' => session('success'), 'error' => session('error'), 'warning' => session('warning'), 'info' => session('status')]), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!},
+    };
+</script>
+<script src="{{ asset('admin-theme/js/lola-admin.js') }}?v={{ @filemtime(public_path('admin-theme/js/lola-admin.js')) }}"></script>
+@stack('scripts')
+</body>
 </html>

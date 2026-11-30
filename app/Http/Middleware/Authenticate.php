@@ -8,10 +8,14 @@ use Illuminate\Http\Request;
 class Authenticate extends Middleware
 {
     /**
-     * Get the path the user should be redirected to when they are not authenticated.
+     * Customers who are not signed in always land on the CUSTOMER login.
+     * (Admin pages use the "staff" middleware, which sends guests to the admin login.)
      */
     protected function redirectTo(Request $request): ?string
     {
-        return $request->expectsJson() ? null : route('login');
+        if ($request->expectsJson()) {
+            return null;
+        }
+        return route('login');
     }
 }

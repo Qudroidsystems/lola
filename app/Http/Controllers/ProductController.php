@@ -2,20 +2,22 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Brand;
+use App\Models\Category;
+use App\Models\Product;
+use App\Models\Stock;
 use App\Models\Tag;
 use App\Models\Unit;
-use App\Models\Brand;
 use App\Models\Upload;
-use App\Models\Product;
-use App\Models\Category;
-use App\Models\Variation;
 use App\Models\Warehouse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
-    private function handleUpload($file)
+    private function handleUpload($file): ?Upload
     {
         if ($file && $file->isValid()) {
             $path = $file->store('uploads', 'public');
@@ -29,260 +31,263 @@ class ProductController extends Controller
         return null;
     }
 
-    public function index()
+    private function deleteFile(?string $path): void
     {
-        $products = Product::with(['categories', 'brands', 'units', 'warehouses', 'tags'])->get();
-        return view('product.index', compact('products'));
+        if ($path) {
+            Storage::disk('public')->delete(preg_replace('#^storage/#', '', $path));
+        }
+    }
+
+    public function index(Request $request)
+    {
+        $q = Product::query()->with(['categories', 'brands'])->withSum(['orderItems as sold' => function ($oi) {
+            $oi->whereHas('order', fn ($o) => $o->revenue());
+        }], 'quantity');
+
+        if ($request->filled('q')) {
+            $term = '%' . trim($request->q) . '%';
+            $q->where(fn ($w) => $w->where('name', 'like', $term)->orWhere('sku', 'like', $term)->orWhere('barcode', 'like', $term));
+        }
+        if ($request->filled('category')) {
+            $q->whereHas('categories', fn ($c) => $c->where('categories.id', $request->category));
+        }
+        if ($request->filled('status')) {
+            $q->whereRaw('LOWER(status) = ?', [strtolower($request->status)]);
+        }
+        match ($request->query('stock')) {
+            'low'  => $q->where('stock', '>', 0)->whereColumn('stock', '<=', 'stock_alert'),
+            'out'  => $q->where('stock', '<=', 0),
+            'in'   => $q->where('stock', '>', 0),
+            default => null,
+        };
+        match ($request->query('sort', 'newest')) {
+            'name'       => $q->orderBy('name'),
+            'price_low'  => $q->orderBy('base_price'),
+            'price_high' => $q->orderByDesc('base_price'),
+            'stock'      => $q->orderBy('stock'),
+            'best'       => $q->orderByDesc('sold'),
+            default      => $q->latest(),
+        };
+
+        $products = $q->paginate(20)->withQueryString();
+        $categories = Category::orderBy('name')->get(['id', 'name']);
+        $stats = [
+            'total'     => Product::count(),
+            'published' => Product::published()->count(),
+            'low'       => Product::where('stock', '>', 0)->whereColumn('stock', '<=', 'stock_alert')->count(),
+            'out'       => Product::where('stock', '<=', 0)->count(),
+            'value'     => (float) Product::selectRaw('SUM(stock * COALESCE(NULLIF(cost_price, 0), base_price)) as v')->value('v'),
+        ];
+
+        return view('product.index', compact('products', 'categories', 'stats'));
+    }
+
+    private function formData(): array
+    {
+        return [
+            'categories' => Category::orderBy('name')->get(),
+            'tags'       => Tag::orderBy('name')->get(['id', 'name']),
+            'stores'     => Warehouse::orderBy('name')->get(),
+            'units'      => Unit::orderBy('name')->get(),
+            'brands'     => Brand::orderBy('name')->get(),
+        ];
     }
 
     public function create()
     {
-        $categories = Category::all();
-        $tags = Tag::all(['id', 'name']);
-        $stores = Warehouse::all();
-        $units = Unit::all();
-        $brands = Brand::all();
-        $kt_ecommerce_add_product_options = Variation::all();
-
-        return view('product.add', compact(
-            'categories', 'tags', 'stores', 'units', 'brands', 'kt_ecommerce_add_product_options'
-        ));
-    }
-
-    public function store(Request $request)
-    {
-        $validatedData = $request->validate([
-            'product_name' => 'required|unique:products,name|max:255',
-            'description' => 'nullable|string',
-            'status' => 'required|string|in:published,draft',
-            'category' => 'required|array',
-            'category.*' => 'exists:categories,id',
-            'unit' => 'required|array',
-            'unit.*' => 'exists:units,id',
-            'brand' => 'required|array',
-            'brand.*' => 'exists:brands,id',
-            'warehouses' => 'required|array',
-            'warehouses.*' => 'exists:warehouses,id',
-            'sku' => 'required|unique:products,sku|max:255',
-            'barcode' => 'nullable|string|max:255',
-            'stock' => 'required|integer|min:0',
-            'stock_alert' => 'nullable|integer|min:0',
-            'price' => 'required|numeric|min:0',
-            'sale_price' => 'required|numeric|min:0',
-            'is_featured' => 'nullable|boolean',
-            'is_new' => 'nullable|boolean',
-            'on_sale' => 'nullable|boolean',
-            'tax' => 'nullable|numeric|min:0|max:100',
-            'vat_amount' => 'nullable|numeric|min:0|max:100',
-            'manufacture' => 'nullable|date',
-            'expiry' => 'nullable|date|after_or_equal:manufacture',
-            'selected_tag_ids' => 'nullable|array',
-            'selected_tag_ids.*' => 'exists:tags,id',
-            'meta_title' => 'nullable|string|max:255',
-            'meta_tag_description' => 'nullable|string',
-            'meta_tag_keywords' => 'nullable|string',
-            'thumbnail' => 'required|image|mimes:jpg,jpeg,png,gif|max:20480',
-            'images' => 'nullable|array',
-            'images.*' => 'image|mimes:jpg,jpeg,png,gif|max:20480',
-            'kt_ecommerce_add_product_options' => 'nullable|array',
-            'kt_ecommerce_add_product_options.*.discounttype' => 'required|in:nodiscount,percentage,fixed',
-            'kt_ecommerce_add_product_options.*.percentage' => 'nullable|numeric|min:0|required_if:kt_ecommerce_add_product_options.*.discounttype,percentage',
-            'kt_ecommerce_add_product_options.*.fixed' => 'nullable|numeric|min:0|required_if:kt_ecommerce_add_product_options.*.discounttype,fixed',
-        ]);
-
-        $upload = $this->handleUpload($request->file('thumbnail'));
-
-        $product = Product::create([
-            'name' => $validatedData['product_name'],
-            'description' => $validatedData['description'] ?? null,
-            'status' => $validatedData['status'],
-            'sku' => $validatedData['sku'],
-            'barcode' => $validatedData['barcode'] ?? null,
-            'stock' => $validatedData['stock'],
-            'stock_alert' => $validatedData['stock_alert'] ?? null,
-            'base_price' => $validatedData['price'],
-            'sale_price' => $validatedData['sale_price'],
-            'is_featured' => $request->has('is_featured') ? 1 : 0,
-            'is_new' => $request->has('is_new') ? 1 : 0,
-            'on_sale' => $request->has('on_sale') ? 1 : 0,
-            'tax' => $validatedData['tax'] ?? null,
-            'vat_amount' => $validatedData['vat_amount'] ?? null,
-            'manufactured' => $validatedData['manufacture'] ?? null,
-            'expiry' => $validatedData['expiry'] ?? null,
-            'meta_tag_title' => $validatedData['meta_title'] ?? null,
-            'meta_tag_description' => $validatedData['meta_tag_description'] ?? null,
-            'meta_tag_keywords' => $validatedData['meta_tag_keywords'] ?? null,
-            'thumbnail' => $upload ? $upload->path : null,
-        ]);
-
-        $product->categories()->sync($validatedData['category']);
-        $product->units()->sync($validatedData['unit']);
-        $product->brands()->sync($validatedData['brand']);
-        $product->warehouses()->sync(
-            array_fill_keys($validatedData['warehouses'], ['quantity' => $validatedData['stock']])
-        );
-
-        if (!empty($validatedData['selected_tag_ids'])) {
-            $product->tags()->sync($validatedData['selected_tag_ids']);
-        }
-
-        if ($request->hasFile('images')) {
-            foreach ($request->file('images') as $index => $file) {
-                $upload = $this->handleUpload($file);
-                if ($upload) {
-                    $product->images()->attach($upload->id, [
-                        'type' => 'gallery',
-                        'sort_order' => $index + 1,
-                    ]);
-                }
-            }
-        }
-
-        return redirect()->route('product.index')->with('success', 'Product created successfully!');
-    }
-
-    public function show(string $id)
-    {
-        $product = Product::with(['categories', 'tags', 'units', 'brands', 'warehouses', 'images'])->findOrFail($id);
-        return view('product.show', compact('product'));
+        return view('product.form', array_merge($this->formData(), ['product' => new Product(['status' => 'published', 'stock' => 0, 'stock_alert' => 5])]));
     }
 
     public function edit(string $id)
     {
         $product = Product::with(['categories', 'tags', 'units', 'brands', 'warehouses', 'images'])->findOrFail($id);
-        $categories = Category::all();
-        $tags = Tag::all(['id', 'name']);
-        $stores = Warehouse::all();
-        $units = Unit::all();
-        $brands = Brand::all();
-        $kt_ecommerce_add_product_options = Variation::all();
+        $movements = Stock::where('product_id', $id)->with('user:id,name')->latest()->take(10)->get();
+        return view('product.form', array_merge($this->formData(), compact('product', 'movements')));
+    }
 
-        return view('product.edit', compact(
-            'product', 'categories', 'tags', 'stores', 'units', 'brands', 'kt_ecommerce_add_product_options'
-        ));
+    public function show(string $id)
+    {
+        return redirect()->route('product.edit', $id);
+    }
+
+    private function rules(?Product $product = null): array
+    {
+        $id = $product?->id;
+        return [
+            'product_name'         => ['required', 'max:255', Rule::unique('products', 'name')->ignore($id)],
+            'description'          => 'nullable|string',
+            'status'               => 'required|in:published,draft',
+            'category'             => 'required|array|min:1',
+            'category.*'           => 'exists:categories,id',
+            'unit'                 => 'nullable|array',
+            'unit.*'               => 'exists:units,id',
+            'brand'                => 'nullable|array',
+            'brand.*'              => 'exists:brands,id',
+            'warehouses'           => 'nullable|array',
+            'warehouses.*'         => 'exists:warehouses,id',
+            'sku'                  => ['required', 'max:255', Rule::unique('products', 'sku')->ignore($id)],
+            'barcode'              => 'nullable|string|max:255',
+            'stock'                => 'required|integer|min:0',
+            'stock_alert'          => 'nullable|integer|min:0',
+            'price'                => 'required|numeric|min:0',
+            'sale_price'           => 'nullable|numeric|min:0|lte:price',
+            'cost_price'           => 'nullable|numeric|min:0',
+            'tax'                  => 'nullable|numeric|min:0|max:100',
+            'vat_amount'           => 'nullable|numeric|min:0|max:100',
+            'selected_tag_ids'     => 'nullable|array',
+            'selected_tag_ids.*'   => 'exists:tags,id',
+            'meta_title'           => 'nullable|string|max:255',
+            'meta_tag_description' => 'nullable|string',
+            'meta_tag_keywords'    => 'nullable|string',
+            'thumbnail'            => ($product ? 'nullable' : 'required') . '|image|mimes:jpg,jpeg,png,gif,webp|max:8192',
+            'images'               => 'nullable|array|max:10',
+            'images.*'             => 'image|mimes:jpg,jpeg,png,gif,webp|max:8192',
+            'remove_images'        => 'nullable|array',
+            'remove_images.*'      => 'integer',
+        ];
+    }
+
+    private function attributes(array $v, Request $request): array
+    {
+        $sale = isset($v['sale_price']) && (float) $v['sale_price'] > 0 ? $v['sale_price'] : null;
+        return [
+            'name'                 => $v['product_name'],
+            'description'          => $v['description'] ?? null,
+            'status'               => $v['status'],
+            'sku'                  => $v['sku'],
+            'barcode'              => $v['barcode'] ?? null,
+            'stock'                => $v['stock'],
+            'stock_alert'          => $v['stock_alert'] ?? 0,
+            'base_price'           => $v['price'],
+            'sale_price'           => $sale,
+            'cost_price'           => $v['cost_price'] ?? null,
+            'is_featured'          => $request->boolean('is_featured'),
+            'is_new'               => $request->boolean('is_new'),
+            'on_sale'              => $request->boolean('on_sale') && $sale !== null,
+            'tax'                  => $v['tax'] ?? null,
+            'vat_amount'           => $v['vat_amount'] ?? null,
+            'meta_tag_title'       => $v['meta_title'] ?? null,
+            'meta_tag_description' => $v['meta_tag_description'] ?? null,
+            'meta_tag_keywords'    => $v['meta_tag_keywords'] ?? null,
+        ];
+    }
+
+    private function syncRelations(Product $product, array $v, Request $request): void
+    {
+        $product->categories()->sync($v['category']);
+        $product->units()->sync($v['unit'] ?? []);
+        $product->brands()->sync($v['brand'] ?? []);
+        $product->warehouses()->sync(array_fill_keys($v['warehouses'] ?? [], ['quantity' => $v['stock']]));
+        $product->tags()->sync($v['selected_tag_ids'] ?? []);
+
+        if (!empty($v['remove_images'])) {
+            foreach ($product->images()->whereIn('uploads.id', $v['remove_images'])->get() as $img) {
+                $product->images()->detach($img->id);
+                $this->deleteFile($img->path);
+                $img->delete();
+            }
+        }
+        if ($request->hasFile('images')) {
+            $order = (int) $product->images()->count();
+            foreach ($request->file('images') as $file) {
+                if ($upload = $this->handleUpload($file)) {
+                    $product->images()->attach($upload->id, ['type' => 'gallery', 'sort_order' => ++$order]);
+                }
+            }
+        }
+    }
+
+    public function store(Request $request)
+    {
+        $v = $request->validate($this->rules());
+
+        $product = DB::transaction(function () use ($v, $request) {
+            $attrs = $this->attributes($v, $request);
+            $attrs['thumbnail'] = optional($this->handleUpload($request->file('thumbnail')))->path;
+            $product = Product::create($attrs);
+            $this->syncRelations($product, $v, $request);
+            if ((int) $v['stock'] > 0) {
+                Stock::create(['product_id' => $product->id, 'quantity' => (int) $v['stock'], 'type' => 'Addition', 'reason' => 'Opening stock', 'user_id' => auth()->id()]);
+            }
+            return $product;
+        });
+
+        return redirect()->route($request->input('after') === 'new' ? 'product.create' : 'product.edit', $request->input('after') === 'new' ? [] : $product)
+            ->with('success', "“{$product->name}” was created.");
     }
 
     public function update(Request $request, string $id)
     {
         $product = Product::findOrFail($id);
+        $v = $request->validate($this->rules($product));
 
-        $validatedData = $request->validate([
-            'product_name' => 'required|unique:products,name,' . $id . '|max:255',
-            'description' => 'nullable|string',
-            'status' => 'required|string|in:published,draft',
-            'category' => 'required|array',
-            'category.*' => 'exists:categories,id',
-            'unit' => 'required|array',
-            'unit.*' => 'exists:units,id',
-            'brand' => 'required|array',
-            'brand.*' => 'exists:brands,id',
-            'warehouses' => 'required|array',
-            'warehouses.*' => 'exists:warehouses,id',
-            'sku' => 'required|unique:products,sku,' . $id . '|max:255',
-            'barcode' => 'nullable|string|max:255',
-            'stock' => 'required|integer|min:0',
-            'stock_alert' => 'nullable|integer|min:0',
-            'price' => 'required|numeric|min:0',
-            'sale_price' => 'required|numeric|min:0',
-            'is_featured' => 'nullable|boolean',
-            'is_new' => 'nullable|boolean',
-            'on_sale' => 'nullable|boolean',
-            'tax' => 'nullable|numeric|min:0|max:100',
-            'vat_amount' => 'nullable|numeric|min:0|max:100',
-            'manufacture' => 'nullable|date',
-            'expiry' => 'nullable|date|after_or_equal:manufacture',
-            'selected_tag_ids' => 'nullable|array',
-            'selected_tag_ids.*' => 'exists:tags,id',
-            'meta_title' => 'nullable|string|max:255',
-            'meta_tag_description' => 'nullable|string',
-            'meta_tag_keywords' => 'nullable|string',
-            'thumbnail' => 'nullable|image|mimes:jpg,jpeg,png,gif|max:20480',
-            'images' => 'nullable|array',
-            'images.*' => 'image|mimes:jpg,jpeg,png,gif|max:20480',
-            'kt_ecommerce_add_product_options' => 'nullable|array',
-            'kt_ecommerce_add_product_options.*.discounttype' => 'required|in:nodiscount,percentage,fixed',
-            'kt_ecommerce_add_product_options.*.percentage' => 'nullable|numeric|min:0|required_if:kt_ecommerce_add_product_options.*.discounttype,percentage',
-            'kt_ecommerce_add_product_options.*.fixed' => 'nullable|numeric|min:0|required_if:kt_ecommerce_add_product_options.*.discounttype,fixed',
-        ]);
+        DB::transaction(function () use ($product, $v, $request) {
+            $oldStock = (int) $product->stock;
+            $product->update($this->attributes($v, $request));
 
-        $product->update([
-            'name' => $validatedData['product_name'],
-            'description' => $validatedData['description'] ?? null,
-            'status' => $validatedData['status'],
-            'sku' => $validatedData['sku'],
-            'barcode' => $validatedData['barcode'] ?? null,
-            'stock' => $validatedData['stock'],
-            'stock_alert' => $validatedData['stock_alert'] ?? null,
-            'base_price' => $validatedData['price'],
-            'sale_price' => $validatedData['sale_price'],
-            'is_featured' => $request->has('is_featured') ? 1 : 0,
-            'is_new' => $request->has('is_new') ? 1 : 0,
-            'on_sale' => $request->has('on_sale') ? 1 : 0,
-            'tax' => $validatedData['tax'] ?? null,
-            'vat_amount' => $validatedData['vat_amount'] ?? null,
-            'manufactured' => $validatedData['manufacture'] ?? null,
-            'expiry' => $validatedData['expiry'] ?? null,
-            'meta_tag_title' => $validatedData['meta_title'] ?? null,
-            'meta_tag_description' => $validatedData['meta_tag_description'] ?? null,
-            'meta_tag_keywords' => $validatedData['meta_tag_keywords'] ?? null,
-        ]);
-
-        if ($request->hasFile('thumbnail')) {
-            if ($product->thumbnail) {
-                Storage::disk('public')->delete(str_replace('storage/', '', $product->thumbnail));
+            if ($request->hasFile('thumbnail') && ($upload = $this->handleUpload($request->file('thumbnail')))) {
+                $this->deleteFile($product->thumbnail);
+                $product->update(['thumbnail' => $upload->path]);
             }
-            $upload = $this->handleUpload($request->file('thumbnail'));
-            if ($upload) {
-                $product->thumbnail = $upload->path;
-                $product->save();
+            $this->syncRelations($product, $v, $request);
+
+            $diff = (int) $v['stock'] - $oldStock;
+            if ($diff !== 0) {
+                Stock::create(['product_id' => $product->id, 'quantity' => $diff, 'type' => $diff > 0 ? 'Addition' : 'Reduction', 'reason' => 'Manual adjustment', 'user_id' => auth()->id()]);
             }
-        }
+        });
 
-        $product->categories()->sync($validatedData['category']);
-        $product->units()->sync($validatedData['unit']);
-        $product->brands()->sync($validatedData['brand']);
-        $product->warehouses()->sync(
-            array_fill_keys($validatedData['warehouses'], ['quantity' => $validatedData['stock']])
-        );
-
-        $product->tags()->sync($validatedData['selected_tag_ids'] ?? []);
-
-        if ($request->hasFile('images')) {
-            $product->images()->wherePivot('type', 'gallery')->detach();
-            foreach ($request->file('images') as $index => $file) {
-                $upload = $this->handleUpload($file);
-                if ($upload) {
-                    $product->images()->attach($upload->id, [
-                        'type' => 'gallery',
-                        'sort_order' => $index + 1,
-                    ]);
-                }
-            }
-        }
-
-        return redirect()->route('product.index')->with('success', 'Product updated successfully!');
+        return redirect()->route('product.edit', $product)->with('success', 'Product saved.');
     }
 
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $product = Product::findOrFail($id);
+        $product = Product::with('images')->findOrFail($id);
 
-        if ($product->thumbnail) {
-            Storage::disk('public')->delete(str_replace('storage/', '', $product->thumbnail));
+        if ($product->orderItems()->exists()) {
+            // Keep order history intact: hide instead of deleting.
+            $product->update(['status' => 'draft']);
+            $msg = 'This product has orders, so it was unpublished (moved to Draft) instead of deleted.';
+            return $request->expectsJson() ? response()->json(['success' => true, 'message' => $msg]) : back()->with('warning', $msg);
         }
 
-        foreach ($product->images as $image) {
-            Storage::disk('public')->delete(str_replace('storage/', '', $image->path));
-            $product->images()->detach($image->id);
+        DB::transaction(function () use ($product) {
+            $this->deleteFile($product->thumbnail);
+            foreach ($product->images as $image) {
+                $this->deleteFile($image->path);
+                $product->images()->detach($image->id);
+            }
+            $product->categories()->detach();
+            $product->tags()->detach();
+            $product->units()->detach();
+            $product->brands()->detach();
+            $product->warehouses()->detach();
+            $product->cartItems()->delete();
+            $product->delete();
+        });
+
+        return $request->expectsJson()
+            ? response()->json(['success' => true, 'message' => 'Product deleted.'])
+            : redirect()->route('product.index')->with('success', 'Product deleted.');
+    }
+
+    /** Storefront live search (JSON). */
+    public function search(Request $request)
+    {
+        $term = trim((string) $request->query('q', $request->query('query', '')));
+        if (mb_strlen($term) < 2) {
+            return response()->json(['results' => []]);
         }
-
-        $product->categories()->detach();
-        $product->tags()->detach();
-        $product->units()->detach();
-        $product->brands()->detach();
-        $product->warehouses()->detach();
-        $product->delete();
-
-        return redirect()->route('product.index')->with('success', 'Product deleted successfully!');
+        $results = Product::published()
+            ->where(fn ($w) => $w->where('name', 'like', "%{$term}%")->orWhere('sku', 'like', "%{$term}%"))
+            ->orderByDesc('is_featured')->take(8)->get()
+            ->map(fn (Product $p) => [
+                'id'    => $p->id,
+                'name'  => $p->name,
+                'price' => money($p->price),
+                'image' => $p->image_url,
+                'url'   => route('shop.show', $p->id),
+            ]);
+        return response()->json(['results' => $results]);
     }
 }

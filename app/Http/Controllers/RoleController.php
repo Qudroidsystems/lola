@@ -2,298 +2,120 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use App\Http\Controllers\Controller;
 use App\Models\User;
-use App\Models\BadgeModel;
-use Spatie\Permission\Models\Role;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Spatie\Permission\Models\Permission;
-use Illuminate\Support\Facades\DB;
-use Illuminate\View\View;
-use Illuminate\Http\RedirectResponse;
-use Illuminate\Support\Facades\Session;
+use Spatie\Permission\Models\Role;
 
 class RoleController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    function __construct()
+    public function __construct()
     {
-         $this->middleware('permission:role-list|role-create|role-edit|role-delete|addduser|updateuserrole!removeuserRole', ['only' => ['index','store']]);
-         $this->middleware('permission:role-create', ['only' => ['create','store']]);
-         $this->middleware('permission:role-edit', ['only' => ['edit','update']]);
-         $this->middleware('permission:role-delete', ['only' => ['destroy','removeuserRole']]);
-         $this->middleware('permission:role-updateuserrole', ['only' => ['adduser','updateuserrole']]);
+        $this->middleware('permission:role-list|role-create|role-edit|role-delete', ['only' => ['index', 'show']]);
+        $this->middleware('permission:role-create', ['only' => ['create', 'store']]);
+        $this->middleware('permission:role-edit', ['only' => ['edit', 'update']]);
+        $this->middleware('permission:role-delete', ['only' => ['destroy', 'removeuserrole']]);
+        $this->middleware('permission:role-updateuserrole', ['only' => ['adduser', 'updateuserrole']]);
     }
 
-    /**
-     * Display a listing of the resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function index(Request $request):View
+    /** Permissions grouped by prefix: "user-list" → "user". */
+    private function groupedPermissions()
     {
-
-
-        $roles = Role::orderBy('name','DESC')->get();
-        $role = Role::orderBy('name','DESC')->get();
-
-
-        $permission = Permission::get();
-        $perm_title = Permission::get(['title']);
-        $array = [];
-        foreach ($perm_title as $title ){
-               $array[] = $title->title ;
-         }
-
-        $ar = implode(',', $array);
-        $ex = explode(',',$ar);
-       return view('roles.index', compact('role'), compact('roles'),compact('permission'))->with('perm_title',$ex);
+        return Permission::orderBy('name')->get()->groupBy(fn ($p) => $p->title ?: (str_contains($p->name, '-') ? \Illuminate\Support\Str::before($p->name, '-') : 'general'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     *
-     * @return \Illuminate\Http\Response
-     */
-    public function create(): View
+    public function index()
     {
-        $permission = Permission::get();
-        return view('roles.create',compact('permission'));
+        $roles = Role::withCount(['users', 'permissions'])->orderBy('name')->get();
+        $permissions = $this->groupedPermissions();
+        return view('roles.index', compact('roles', 'permissions'));
     }
 
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function store(Request $request): RedirectResponse
+    public function create()
     {
-        $this->validate($request, [
-            'name' => 'required|unique:roles,name',
-            'permission' => 'required',
-
-        ]);
-
-        $role = Role::create([
-            'name' => $request->input('name'),
-            'title'=>$request->input('title'),
-            'badge' => $request->input('badge')
-            ]);
-        $role->syncPermissions($request->input('permission'));
-
-        return redirect()->route('roles.index')
-                         ->with('success','Role created successfully');
-    }
-    /**
-     * Display the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function show($id)//: View
-    {
-        $userRoleCount = DB::table('model_has_roles')->where('role_id',$id)->count();
-        $usersWithRole = User::leftjoin("roles","roles.id","=","users.id")
-                       ->join("model_has_roles","model_has_roles.model_id","=","users.id")
-                       ->where("model_has_roles.role_id",$id)
-                       ->get(['users.id as id','users.name as username','users.email as email','users.created_at as created_at',
-                              'model_has_roles.role_id as roleid']);
-
-
-        $role = Role::find($id);
-        $rolePermissions = Permission::join("role_has_permissions","role_has_permissions.permission_id","=","permissions.id")
-            ->where("role_has_permissions.role_id",$id)
-            ->get();
-        $rolePermissions2 = DB::table("role_has_permissions")
-            ->where("role_has_permissions.role_id",$id)
-            ->pluck('role_has_permissions.permission_id','role_has_permissions.permission_id')
-               ->all();
-
-            $permission = Permission::get();
-            $perm_title = Permission::get(['title']);
-            $array = [];
-            foreach ($perm_title as $title ){
-                   $array[] = $title->title ;
-             }
-
-            $ar = implode(',', $array);
-            $ex = explode(',',$ar);
-
-            Session::put('role_url',request()->fullUrl());
-             //echo Session::get('role_url');
-
-        return view('roles.show',
-        compact('role',
-        'rolePermissions',
-        'rolePermissions2',
-        'usersWithRole'))
-        ->with('perm_title',$ex)
-        ->with('userRoleCount',$userRoleCount);
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function edit($id): View
-    {
-        $role = Role::find($id);
-        $rolePermissions = DB::table("role_has_permissions")->where("role_has_permissions.role_id",$id)
-         ->pluck('role_has_permissions.permission_id','role_has_permissions.permission_id')
-            ->all();
-        $permission = Permission::get();
-        $perm_title = Permission::get(['title']);
-        $array = [];
-        foreach ($perm_title as $title ){
-               $array[] = $title->title ;
-         }
-
-        $ar = implode(',', $array);
-        $ex = explode(',',$ar);
-
-
-
-        return view('roles.edit',compact('role','permission','rolePermissions'))->with('perm_title',$ex);
-    }
-
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function update(Request $request, $id): RedirectResponse
-    {
-        $this->validate($request, [
-            'name' => 'required',
-
-            'permission' => 'required',
-        ]);
-
-        $role = Role::find($id);
-        $role->name = $request->input('name');
-        $role->badge = $request->input('badge');
-        $role->save();
-        $role->syncPermissions($request->input('permission'));
-
-            if(session('role_url')){
-                return redirect(session('role_url'))
-                ->with('success','Role  Updated successfully');
-            }
         return redirect()->route('roles.index');
     }
 
-      /**
-     * add user to role..
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function adduser($id): View
+    public function show($id)
     {
+        $role = Role::with('permissions')->findOrFail($id);
+        $users = User::role($role->name)->orderBy('name')->get();
+        $candidates = User::staff()->whereDoesntHave('roles', fn ($q) => $q->where('name', $role->name))->orderBy('name')->get(['id', 'name', 'email']);
+        $permissions = $this->groupedPermissions();
+        return view('roles.show', compact('role', 'users', 'candidates', 'permissions'));
+    }
 
+    public function edit($id)
+    {
+        return redirect()->route('roles.show', $id);
+    }
+
+    public function store(Request $request)
+    {
+        $data = $request->validate([
+            'name'         => 'required|string|max:100|unique:roles,name',
+            'badge'        => 'nullable|string|max:30',
+            'permission'   => 'nullable|array',
+            'permission.*' => 'exists:permissions,id',
+        ]);
+        $role = Role::create(['name' => $data['name'], 'badge' => $data['badge'] ?? null, 'guard_name' => 'web']);
+        $role->syncPermissions(Permission::whereIn('id', $data['permission'] ?? [])->get());
+        return redirect()->route('roles.show', $role)->with('success', 'Role created.');
+    }
+
+    public function update(Request $request, $id)
+    {
+        $role = Role::findOrFail($id);
+        $data = $request->validate([
+            'name'         => ['required', 'string', 'max:100', Rule::unique('roles', 'name')->ignore($role->id)],
+            'badge'        => 'nullable|string|max:30',
+            'permission'   => 'nullable|array',
+            'permission.*' => 'exists:permissions,id',
+        ]);
+        if ($role->name === 'Super Admin' && $data['name'] !== 'Super Admin') {
+            return back()->with('error', 'The Super Admin role cannot be renamed.');
+        }
+        $role->update(['name' => $data['name'], 'badge' => $data['badge'] ?? null]);
+        $role->syncPermissions(Permission::whereIn('id', $data['permission'] ?? [])->get());
+        return back()->with('success', 'Role saved.');
+    }
+
+    public function destroy($id)
+    {
         $role = Role::find($id);
-        $r = $role->name;
-        $users = User::whereDoesntHave('roles', function ($q) use ($r)  {
-                            $q->where('name', $r); })->get();
-        return view('roles.adduser')->with('role',$role)
-                                    ->with('users',$users);
-    }
-
-
-
-      /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function updateuserrole(Request $request): RedirectResponse
-    {
-        $this->validate($request, [
-            'name' => 'required',
-            'roleid' => 'required'
-        ]);
-
-
-        $input = $request->all();
-        $user = User::find($request->input('name'));
-
-        $user->assignRole($request->input('roleid'));
-
-        return redirect()->route('roles.index')
-                        ->with('success','User added to role successfully');
-    }
-
-
-    public function removeuserRole(Request $request)
-    {
-        $user = User::find($request->userid);
-       $rolename = Role::find($request->roleid);
-
-       $user->removeRole($rolename->name);
-
-        //check data deleted or not
-        if ($request->userid) {
-            $success = true;
-            $message = "User has been removed";
-        } else {
-            $success = true;
-            $message = "User not found";
+        if (!$role) {
+            return response()->json(['success' => false, 'message' => 'Role not found.'], 404);
         }
-
-        //  return response
-        return response()->json([
-            'success' => $success,
-            'message' => $message,
-        ]);
-
-    }
-
-
-    // delete user
-    public function delete($id)
-    {
-        $delete = User::destroy($id);
-
-        // check data deleted or not
-        if ($delete == 1) {
-            $success = true;
-            $message = "User deleted successfully";
-        } else {
-            $success = true;
-            $message = "User not found";
+        if ($role->name === 'Super Admin') {
+            return response()->json(['success' => false, 'message' => 'The Super Admin role cannot be deleted.'], 422);
         }
-
-        //  return response
-        return response()->json([
-            'success' => $success,
-            'message' => $message,
-        ]);
+        $role->delete();
+        return response()->json(['success' => true, 'message' => 'Role deleted.']);
     }
 
-
-    /**
-     * Remove the specified resource from storage.
-     *
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
-    public function destroy($id): RedirectResponse
+    /** Legacy route kept for old links. */
+    public function adduser($id)
     {
-        DB::table("roles")->where('id',$id)->delete();
-        return redirect()->route('roles.index')
-                        ->with('success','Role deleted successfully');
+        return redirect()->route('roles.show', $id);
     }
 
+    public function updateuserrole(Request $request)
+    {
+        $data = $request->validate(['user_id' => 'required|exists:users,id', 'role_id' => 'required|exists:roles,id']);
+        $role = Role::findOrFail($data['role_id']);
+        User::findOrFail($data['user_id'])->assignRole($role->name);
+        return back()->with('success', 'User added to ' . $role->name . '.');
+    }
 
+    public function removeuserrole(Request $request, $userid, $roleid)
+    {
+        $user = User::findOrFail($userid);
+        $role = Role::findOrFail($roleid);
+        if ($user->id === $request->user()->id && $role->name === 'Super Admin') {
+            return response()->json(['success' => false, 'message' => 'You cannot remove your own Super Admin role.'], 422);
+        }
+        $user->removeRole($role->name);
+        return response()->json(['success' => true, 'message' => "{$user->name} removed from {$role->name}."]);
+    }
 }

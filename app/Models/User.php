@@ -28,7 +28,8 @@ class User extends Authenticatable
      */
 
     protected $fillable = [
-        'name', 'email', 'password', 'role',
+        'name', 'email', 'password', 'role', 'phone', 'avatar', 'google_id', 'is_active', 'last_login_at',
+        'email_verified_at',
     ];
 
     /**
@@ -48,12 +49,73 @@ class User extends Authenticatable
      */
     protected $casts = [
         'email_verified_at' => 'datetime',
+        'last_login_at'     => 'datetime',
     ];
 
+    /** Spatie roles that are NOT staff (customers may carry one of these). */
+    public const CUSTOMER_ROLES = ['Customer', 'customer', 'user', 'User'];
+
+
+    /**
+     * Staff = anyone allowed into the admin area: users with any Spatie role
+     * other than a customer role, or the legacy role column set to "admin".
+     */
+    public function isStaff(): bool
+    {
+        if (strtolower((string) $this->role) === 'admin') {
+            return true;
+        }
+        return $this->roles->pluck('name')->diff(self::CUSTOMER_ROLES)->isNotEmpty();
+    }
 
     public function isAdmin()
     {
-        return $this->role === 'admin';
+        return $this->isStaff();
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        return $this->hasRole('Super Admin');
+    }
+
+    public function getAvatarUrlAttribute(): ?string
+    {
+        if (!$this->avatar || $this->avatar === 'unnamed.png') {
+            return null;
+        }
+        if (preg_match('#^https?://#', $this->avatar)) {
+            return $this->avatar;
+        }
+        return asset('storage/' . ltrim(str_replace('storage/', '', $this->avatar), '/'));
+    }
+
+    public function getInitialsAttribute(): string
+    {
+        return collect(preg_split('/\s+/', trim((string) $this->name)))
+            ->filter()->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->take(2)->implode('') ?: 'U';
+    }
+
+    public function scopeCustomers($query)
+    {
+        return $query->where(function ($q) {
+            $q->whereNull('role')->orWhere('role', '!=', 'admin');
+        })->whereDoesntHave('roles', function ($r) {
+            $r->whereNotIn('name', self::CUSTOMER_ROLES);
+        });
+    }
+
+    public function scopeStaff($query)
+    {
+        return $query->where(function ($q) {
+            $q->where('role', 'admin')->orWhereHas('roles', function ($r) {
+                $r->whereNotIn('name', self::CUSTOMER_ROLES);
+            });
+        });
+    }
+
+    public function sendPasswordResetNotification($token)
+    {
+        $this->notify(new \App\Notifications\ResetPasswordNotification($token, $this->isStaff()));
     }
 
     public function isUser()

@@ -33,8 +33,80 @@ class Product extends Model
         'is_featured',
         'is_new',
         'on_sale',
-        'sale_price'
+        'sale_price',
+        'cost_price',
+        'discounted_price',
     ];
+
+    protected $appends = [];
+
+    // ------------------------------------------------------------------
+    // Pricing & stock helpers (single source of truth for cart/checkout)
+    // ------------------------------------------------------------------
+
+    /** The price a shopper actually pays. */
+    public function getPriceAttribute(): float
+    {
+        $base = (float) $this->base_price;
+        $sale = (float) $this->sale_price;
+        $disc = (float) $this->discounted_price;
+
+        if ($sale > 0 && ($this->on_sale || $sale < $base)) {
+            return $sale;
+        }
+        if ($disc > 0 && $disc < $base) {
+            return $disc;
+        }
+        return $base;
+    }
+
+    /** Original price to show struck-through, or null when not discounted. */
+    public function getCompareAtPriceAttribute(): ?float
+    {
+        $base = (float) $this->base_price;
+        return $this->price < $base ? $base : null;
+    }
+
+    public function getDiscountPercentAttribute(): ?int
+    {
+        $compare = $this->compare_at_price;
+        return $compare ? (int) round((1 - $this->price / $compare) * 100) : null;
+    }
+
+    public function getImageUrlAttribute(): string
+    {
+        return product_image($this->thumbnail);
+    }
+
+    public function getIsPublishedAttribute(): bool
+    {
+        return strtolower((string) $this->status) === 'published';
+    }
+
+    public function inStock(int $qty = 1): bool
+    {
+        return (int) $this->stock >= $qty;
+    }
+
+    public function isLowStock(): bool
+    {
+        return (int) $this->stock > 0 && (int) $this->stock <= max((int) $this->stock_alert, 0);
+    }
+
+    public function scopePublished($query)
+    {
+        return $query->whereRaw('LOWER(status) = ?', ['published']);
+    }
+
+    public function scopeLowStock($query)
+    {
+        return $query->whereColumn('stock', '<=', 'stock_alert');
+    }
+
+    public function orderItems()
+    {
+        return $this->hasMany(OrderItem::class);
+    }
 
     protected $with = [ 'tags', 'brands'];
 
@@ -127,6 +199,6 @@ class Product extends Model
     }
     public function cartItems()
     {
-        return $this->hasMany(cartItems::class);
+        return $this->hasMany(CartItem::class);
     }
 }

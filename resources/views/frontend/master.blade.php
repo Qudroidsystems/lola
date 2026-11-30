@@ -1,471 +1,208 @@
-<!DOCTYPE html>
-<html class="no-js" lang="zxx">
-
+<!doctype html>
+<html lang="en">
 <head>
     <meta charset="utf-8">
-    <meta http-equiv="X-UA-Compatible" content="IE=edge">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="description" content="meta description">
-
-    <title>LorLahtate - store</title>
-
-    <!--=== Favicon ===-->
-    <link rel="shortcut icon" href="{{ asset('ruby/ruby/assets/img/favicon.ico')}}" type="image/x-icon"/>
-
-    <!--== Google Fonts ==-->
-    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Droid+Serif:400,400i,700,700i"/>
-    <link rel="stylesheet" type="text/css" href="https://fonts.googleapis.com/css?family=Montserrat:400,700"/>
-    <link rel="stylesheet" type="text/css"  href="https://fonts.googleapis.com/css?family=Playfair+Display:400,400i,700,700i"/>
-
-    <!--=== Bootstrap CSS ===-->
-    <link href="{{ asset('ruby/ruby/assets/css/vendor/bootstrap.min.css')}}" rel="stylesheet">
-    <!--=== Font-Awesome CSS ===-->
-    <link href="{{ asset('ruby/ruby/assets/css/vendor/font-awesome.css')}}" rel="stylesheet">
-    <!--=== Plugins CSS ===-->
-    <link href="{{ asset('ruby/ruby/assets/css/plugins.css')}}" rel="stylesheet">
-    <!--=== Main Style CSS ===-->
-    <link href="{{ asset('ruby/ruby/assets/css/style.css')}}" rel="stylesheet">
-
-    <!-- Modernizer JS -->
-    <script src="{{ asset('ruby/ruby/assets/js/vendor/modernizr-2.8.3.min.js')}}')}}"></script>
-
-
-    <!--[if lt IE 9]>
-    <script src="//oss.maxcdn.com/html5shiv/3.7.2/html5shiv.min.js')}}"></script>
-    <script src="//oss.maxcdn.com/respond/1.4.2/respond.min.js')}}"></script>
-    <![endif]-->
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <title>@hasSection('title')@yield('title') · @endif{{ $storeName }}</title>
+    <meta name="description" content="@yield('meta_description', $storeName . ' — handmade jewellery and fashion accessories. Shop online with secure payment and delivery.')">
+    <meta property="og:site_name" content="{{ $storeName }}">
+    <meta property="og:title" content="@yield('title', $storeName)">
+    @stack('meta')
+    <link rel="icon" href="{{ \App\Support\Store::logoUrl() }}">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link href="{{ asset('admin-theme/css/bootstrap.min.css') }}" rel="stylesheet">
+    <link href="{{ asset('admin-theme/css/icons.min.css') }}" rel="stylesheet">
+    <link href="{{ asset('shop-theme/shop.css') }}?v={{ @filemtime(public_path('shop-theme/shop.css')) }}" rel="stylesheet">
+    @stack('styles')
 </head>
 <body>
+@php
+    $nav = \App\Models\Category::where('status', 'published')->orderByDesc('is_featured')->orderBy('name')->take(6)->get(['id', 'name', 'slug']);
+    $user = auth()->user();
+    $wishCount = $user ? $user->wishlistItems()->count() : 0;
+@endphp
 
-<!--== Header Area Start ==-->
-<header id="header-area" class="header__3">
-    <div class="ruby-container">
-        <div class="row">
-            <!-- Logo Area Start -->
-            <div class="col-3 col-lg-1 col-xl-2 m-auto">
-                <a href="index.html" class="logo-area">
-                    <img src="{{ asset('ruby/ruby/assets/img/lola logo.jpg')}}" alt="Logo" class="img-fluid" width="50px" height="50px" style="border-radius: 20px"/>
-                </a>
-            </div>
-            <!-- Logo Area End -->
+<div class="announce">
+    <div class="container d-flex justify-content-center justify-content-md-between align-items-center gap-3">
+        <span class="d-none d-md-inline"><i class="ri-hand-heart-line"></i> Handmade with love</span>
+        <span>
+            @if(\App\Support\Store::freeShippingThreshold() > 0)
+                <i class="ri-truck-line"></i> Free delivery on orders over {{ money(\App\Support\Store::freeShippingThreshold()) }}
+            @else
+                <i class="ri-secure-payment-line"></i> Secure checkout · Paystack &amp; card payments
+            @endif
+        </span>
+        <span class="d-none d-md-inline">
+            @if(store_setting('whatsapp_number'))<a href="https://wa.me/{{ \App\Support\Store::whatsappNumber() }}" target="_blank" rel="noopener"><i class="ri-whatsapp-line"></i> Chat with us</a>@endif
+        </span>
+    </div>
+</div>
 
-            <!-- Navigation Area Start -->
-            <div class="col-3 col-lg-9 col-xl-8 m-auto">
-                <div class="main-menu-wrap">
-                  <nav id="mainmenu">
-                    <ul>
-                        <li>
-                            <a href="{{ route('home') }}">Home</a>
-                        </li>
-                        <li>
-                            <a href="{{ route('shop') }}">Shop</a>
-                        </li>
-                        <li>
-                            <a href="{{ route('about') }}">About Us</a>  <!-- New About Link -->
-                        </li>
-                        <li>
-                            <a href="{{ route('cart.index') }}">My Cart</a>
-                        </li>
-                        <li>
-                            <a href="{{ route('wishlist.index') }}">Wishlists</a>
-                        </li>
-                        <li>
-                            <a href="{{ route('user.dashboard') }}">My Account</a>
-                        </li>
-                    </ul>
-                </nav>
-                </div>
+<header class="site-header" id="siteHeader">
+    <div class="container">
+        <div class="d-flex align-items-center gap-3 py-3">
+            <button class="icon-btn d-lg-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#mobileNav" aria-label="Menu"><i class="ri-menu-line"></i></button>
+            <a href="{{ route('home') }}" class="brand">
+                <img src="{{ \App\Support\Store::logoUrl() }}" alt="{{ $storeName }}">
+                <span>{{ $storeName }}</span>
+            </a>
+            <nav class="main-nav d-none d-lg-flex">
+                <a href="{{ route('home') }}" class="{{ request()->routeIs('home') ? 'active' : '' }}">Home</a>
+                <a href="{{ route('shop') }}" class="{{ request()->routeIs('shop') && !request('category') ? 'active' : '' }}">Shop all</a>
+                @foreach($nav->take(4) as $c)
+                    <a href="{{ route('shop', ['category' => $c->slug]) }}" class="{{ request('category') === $c->slug ? 'active' : '' }}">{{ $c->name }}</a>
+                @endforeach
+                <a href="{{ route('shop', ['sale' => 1]) }}" class="text-sale">Sale</a>
+                <a href="{{ route('about') }}" class="{{ request()->routeIs('about') ? 'active' : '' }}">Our story</a>
+            </nav>
+            <div class="ms-auto d-flex align-items-center gap-1">
+                <button class="icon-btn" type="button" data-bs-toggle="collapse" data-bs-target="#searchBar" aria-label="Search"><i class="ri-search-line"></i></button>
+                @auth
+                    <a href="{{ route('wishlist.index') }}" class="icon-btn position-relative d-none d-sm-inline-flex" aria-label="Wishlist"><i class="ri-heart-3-line"></i><span class="bubble js-wish-count {{ $wishCount ? '' : 'd-none' }}">{{ $wishCount }}</span></a>
+                    <div class="dropdown">
+                        <button class="icon-btn" data-bs-toggle="dropdown" aria-label="Account">
+                            @if($user->avatar_url)<img src="{{ $user->avatar_url }}" class="rounded-circle" width="28" height="28" alt="">@else<i class="ri-user-3-line"></i>@endif
+                        </button>
+                        <div class="dropdown-menu dropdown-menu-end shadow border-0 rounded-4 p-2">
+                            <div class="px-3 py-2 small text-muted">Hi, {{ \Illuminate\Support\Str::before($user->name, ' ') }}</div>
+                            @if($user->isStaff())<a class="dropdown-item rounded-3" href="{{ route('dashboard') }}"><i class="ri-dashboard-line me-2"></i>Admin dashboard</a>@endif
+                            <a class="dropdown-item rounded-3" href="{{ route('account', $user->isStaff() ? ['shop' => 1] : []) }}"><i class="ri-user-line me-2"></i>My account</a>
+                            <a class="dropdown-item rounded-3" href="{{ route('account', $user->isStaff() ? ['shop' => 1] : []) }}#orders"><i class="ri-shopping-bag-line me-2"></i>My orders</a>
+                            <a class="dropdown-item rounded-3" href="{{ route('wishlist.index') }}"><i class="ri-heart-3-line me-2"></i>Wishlist</a>
+                            <div class="dropdown-divider"></div>
+                            <form method="POST" action="{{ route('logout') }}">@csrf<button class="dropdown-item rounded-3 text-danger"><i class="ri-logout-box-r-line me-2"></i>Sign out</button></form>
+                        </div>
+                    </div>
+                @else
+                    <a href="{{ route('login') }}" class="icon-btn" aria-label="Sign in" title="Sign in"><i class="ri-user-3-line"></i></a>
+                @endauth
+                <button class="icon-btn position-relative" type="button" data-bs-toggle="offcanvas" data-bs-target="#miniCart" aria-label="Cart">
+                    <i class="ri-shopping-bag-3-line"></i><span class="bubble js-cart-count {{ $cartCount ? '' : 'd-none' }}">{{ $cartCount }}</span>
+                </button>
             </div>
-            <!-- Navigation Area End -->
-
-           <!-- Header Right Meta Start -->
-            <div class="col-6 col-lg-2 m-auto">
-                <div class="header-right-meta text-end">
-                    <ul>
-                        <li><a href="#" class="modal-active"><i class="fa fa-search"></i></a></li>
-                        <li class="settings"><a href="#"><i class="fa fa-cog"></i></a>
-                            <div class="site-settings d-block d-sm-flex">
-                                <dl class="my-account">
-                                    <dt>My Account</dt>
-                                    @auth
-                                        <dd><a href="{{ route('user.dashboard') }}">Dashboard</a></dd>
-                                        {{-- <dd><a href="{{ route('profile.edit') }}">Profile</a></dd> --}}
-                                        <dd>
-                                            <form method="POST" action="{{ route('logout') }}">
-                                                @csrf
-                                                <a href="{{ route('logout') }}"
-                                                onclick="event.preventDefault(); this.closest('form').submit();">
-                                                    Logout
-                                                </a>
-                                            </form>
-                                        </dd>
-                                    @else
-                                        <dd><a href="{{ route('userlogin') }}">Login</a></dd>
-                                        <dd><a href="{{ route('register') }}">Register</a></dd>
-                                    @endauth
-                                </dl>
-                            </div>
-                        </li>
-                        <li class="shop-cart">
-                            <a href="{{ route('cart.index') }}">
-                                <i class="fa fa-shopping-bag"></i>
-                                <span class="count">{{ $cartCount ?? 0 }}</span>
-                            </a>
-                            <div class="mini-cart">
-                                <div class="mini-cart-body">
-                                    @forelse($cartItems as $item)
-                                    <div class="single-cart-item d-flex">
-                                        <figure class="product-thumb">
-                                            <a href="{{ route('product.show', $item->product->id) }}">
-                                                @if($item->product->thumbnail)
-                                                <img class="img-fluid"
-                                                    src="{{ asset($item->product->thumbnail) }}"
-                                                    alt="{{ $item->product->name }}">
-                                                @else
-                                                <div class="img-placeholder"></div>
-                                                @endif
-                                            </a>
-                                        </figure>
-                                        <div class="product-details">
-                                            <h2><a href="{{ route('product.show', $item->product->id) }}">
-                                                {{ Str::limit($item->product->name, 20) }}
-                                            </a></h2>
-                                            <div class="cal d-flex align-items-center">
-                                                <span class="quantity">{{ $item->quantity }}</span>
-                                                <span class="multiplication">X</span>
-                                                <span class="price">${{ number_format($item->product->sale_price, 2) }}</span>
-                                            </div>
-                                        </div>
-                                        <form action="{{ route('cart.destroy', $item->id) }}" method="POST">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="remove-icon">
-                                                <i class="fa fa-trash-o"></i>
-                                            </button>
-                                        </form>
-                                    </div>
-                                    @empty
-                                    <div class="empty-cart-message p-3">
-                                        <p>Your cart is empty</p>
-                                    </div>
-                                    @endforelse
-                                </div>
-                                @if($cartItems && $cartItems->isNotEmpty())
-                                <div class="mini-cart-footer">
-                                    <div class="cart-total mb-3">
-                                        <strong>Total: ${{ number_format($cartTotal, 2) }}</strong>
-                                    </div>
-                                    <a href="{{ route('checkout') }}" class="btn-add-to-cart">Checkout</a>
-                                </div>
-                                @endif
-                            </div>
-                        </li>
-                    </ul>
-                </div>
-            </div>
-            <!-- Header Right Meta End -->
+        </div>
+    </div>
+    <div class="collapse" id="searchBar">
+        <div class="container pb-3">
+            <form action="{{ route('shop') }}" method="GET" class="search-box position-relative" autocomplete="off">
+                <i class="ri-search-line"></i>
+                <input type="search" name="search" id="liveSearch" value="{{ request('search') }}" placeholder="Search necklaces, earrings, bracelets…" data-url="{{ route('products.search') }}">
+                <div class="search-results shadow" id="liveResults"></div>
+            </form>
         </div>
     </div>
 </header>
-<!--== Header Area End ==-->
 
-<!--== Search Box Area Start ==-->
-<div class="body-popup-modal-area">
-    <span class="modal-close"><img src="{{ asset('ruby/ruby/assets/img/cancel.png')}}" alt="Close" class="img-fluid"/></span>
-    <div class="modal-container d-flex">
-        <div class="search-box-area">
-            <div class="search-box-form">
-                <form action="#" method="post">
-                    <input type="search" placeholder="type keyword and hit enter"/>
-                    <button class="btn" type="button"><i class="fa fa-search"></i></button>
-                </form>
-            </div>
+{{-- Mobile nav --}}
+<div class="offcanvas offcanvas-start" tabindex="-1" id="mobileNav">
+    <div class="offcanvas-header"><a href="{{ route('home') }}" class="brand"><img src="{{ \App\Support\Store::logoUrl() }}" alt=""><span>{{ $storeName }}</span></a><button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button></div>
+    <div class="offcanvas-body">
+        <nav class="mobile-nav">
+            <a href="{{ route('home') }}">Home</a>
+            <a href="{{ route('shop') }}">Shop all</a>
+            @foreach($nav as $c)<a href="{{ route('shop', ['category' => $c->slug]) }}">{{ $c->name }}</a>@endforeach
+            <a href="{{ route('shop', ['sale' => 1]) }}" class="text-sale">Sale</a>
+            <a href="{{ route('about') }}">Our story</a>
+            <hr>
+            @auth
+                <a href="{{ route('account') }}">My account</a>
+                <a href="{{ route('wishlist.index') }}">Wishlist</a>
+            @else
+                <a href="{{ route('login') }}">Sign in</a>
+                <a href="{{ route('register') }}">Create account</a>
+            @endauth
+        </nav>
+    </div>
+</div>
+
+{{-- Mini cart --}}
+<div class="offcanvas offcanvas-end mini-cart" tabindex="-1" id="miniCart">
+    <div class="offcanvas-header border-bottom"><h5 class="offcanvas-title font-serif">Your bag <span class="text-muted fs-6 js-cart-count-text">({{ $cartCount }})</span></h5><button type="button" class="btn-close" data-bs-dismiss="offcanvas"></button></div>
+    <div class="offcanvas-body d-flex flex-column p-0">
+        <div class="flex-grow-1 overflow-auto p-3" id="miniCartItems">
+            @include('frontend.partials.mini-cart-items', ['lines' => $cartLines])
+        </div>
+        <div class="border-top p-3">
+            <div class="d-flex justify-content-between fw-semibold mb-1"><span>Subtotal</span><span class="js-cart-subtotal">{{ money($cartTotal) }}</span></div>
+            <p class="small text-muted mb-3">Delivery and taxes calculated at checkout.</p>
+            <a href="{{ route('checkout') }}" class="btn btn-ink w-100 mb-2">Checkout</a>
+            <a href="{{ route('cart.index') }}" class="btn btn-outline-ink w-100">View bag</a>
         </div>
     </div>
 </div>
-<!--== Search Box Area End ==-->
 
-@yield('content')
+<main>
+    @yield('content')
+</main>
 
-
-
-<!-- Footer Area Start -->
-<footer id="footer-area">
-    <!-- Footer Call to Action Start -->
-    <div class="footer-callto-action">
-        <div class="ruby-container">
-            <div class="callto-action-wrapper">
-                <div class="row">
-                    <div class="col-lg-3 col-md-6">
-                        <!-- Single Call-to Action Start -->
-                        <!-- <div class="single-callto-action d-flex">
-                            <figure class="callto-thumb">
-                                <img src="{{ asset('ruby/ruby/assets/img/air-plane.png')}}" alt="WorldWide Shipping"/>
-                            </figure>
-                            <div class="callto-info">
-                                <h2>Free Shipping Worldwide</h2>
-                                <p>On order over $150 - 7 days a week</p>
-                            </div>
-                        </div> -->
-                        <!-- Single Call-to Action End -->
-                    </div>
-
-                    <div class="col-lg-3 col-md-6">
-                        <!-- Single Call-to Action Start -->
-                        <div class="single-callto-action d-flex">
-                            <figure class="callto-thumb">
-                                <img src="{{ asset('ruby/ruby/assets/img/support.png')}}" alt="Support"/>
-                            </figure>
-                            <div class="callto-info">
-                                <h2>24/7 CUSTOMER SERVICE</h2>
-                                <p>Call us 24/7 or Direct WhatsApp  </p>
-                                <p> +60 11-3665 5467 </p>
-                            </div>
-                        </div>
-                        <!-- Single Call-to Action End -->
-                    </div>
-
-                    <div class="col-lg-3 col-md-6">
-                        <!-- Single Call-to Action Start -->
-                        <div class="single-callto-action d-flex">
-                            <figure class="callto-thumb">
-                                <img src="{{ asset('ruby/ruby/assets/img/money-back.png')}}" alt="Money Back"/>
-                            </figure>
-                            <div class="callto-info">
-                                <h2>MONEY BACK Guarantee!</h2>
-                                <p>Send within 30 days</p>
-                            </div>
-                        </div>
-                        <!-- Single Call-to Action End -->
-                    </div>
-
-                    <div class="col-lg-3 col-md-6">
-                        <!-- Single Call-to Action Start -->
-                        <!-- <div class="single-callto-action d-flex">
-                            <figure class="callto-thumb">
-                                <img src="{{ asset('ruby/ruby/assets/img/cog.png')}}" alt="Guide"/>
-                            </figure>
-                            <div class="callto-info">
-                                <h2>SHOPPING GUIDE</h2>
-                                <p>Quis Eum Iure Reprehenderit</p>
-                            </div>
-                        </div> -->
-                        <!-- Single Call-to Action End -->
-                    </div>
-                </div>
-            </div>
+<section class="perks">
+    <div class="container">
+        <div class="row g-4 text-center text-md-start">
+            <div class="col-6 col-md-3"><i class="ri-hand-heart-line"></i><div><b>Handcrafted</b><span>Made by skilled artisans</span></div></div>
+            <div class="col-6 col-md-3"><i class="ri-truck-line"></i><div><b>Nationwide delivery</b><span>Tracked to your door</span></div></div>
+            <div class="col-6 col-md-3"><i class="ri-secure-payment-line"></i><div><b>Secure payment</b><span>Paystack &amp; card</span></div></div>
+            <div class="col-6 col-md-3"><i class="ri-customer-service-2-line"></i><div><b>Real support</b><span>Chat with us any time</span></div></div>
         </div>
     </div>
-    <!-- Footer Call to Action End -->
+</section>
 
-    <!-- Footer Follow Up Area Start -->
-    <div class="footer-followup-area">
-        <div class="ruby-container">
-            <div class="followup-wrapper">
-                <div class="row">
-                    <div class="col-lg-12 text-center">
-                        <div class="follow-content-wrap">
-                            <a href="index.html" class="logo">
-                            <img src="{{ asset('ruby/ruby/assets/img/lola logo.jpg')}}" alt="Logo" class="img-fluid" width="50px" height="50px" style="border-radius: 20px"/>
-                            </a>
-                            <p>Products you can trust...</p>
-
-                            <div class="footer-social-icons">
-                                <a href="https://www.facebook.com/share/16tzffW7Qw/"><i class="fa fa-facebook"></i></a>
-                                {{-- <a href="#"><i class="fa fa-twitter"></i></a> --}}
-                                <a href="https://www.instagram.com/lorlahtate"><i class="fa fa-instagram"></i></a>
-
-                            </div>
-
-                            <!-- <a href="#"><img src="{{ asset('ruby/ruby/assets/img/payment.png')}}" alt="Payment Method"/></a> -->
-                        </div>
-                    </div>
+<footer class="site-footer">
+    <div class="container">
+        <div class="row g-4">
+            <div class="col-lg-4">
+                <a href="{{ route('home') }}" class="brand brand-light mb-3"><img src="{{ \App\Support\Store::logoUrl() }}" alt=""><span>{{ $storeName }}</span></a>
+                <p class="opacity-75 small">Handmade beaded jewellery and accessories celebrating Nigerian craftsmanship — designed to make you feel like royalty.</p>
+                <div class="d-flex gap-2 social">
+                    <a href="https://www.instagram.com/lorlahtate" target="_blank" rel="noopener" aria-label="Instagram"><i class="ri-instagram-line"></i></a>
+                    <a href="https://www.facebook.com/share/16tzffW7Qw/" target="_blank" rel="noopener" aria-label="Facebook"><i class="ri-facebook-circle-line"></i></a>
+                    @if(\App\Support\Store::whatsappNumber())<a href="https://wa.me/{{ \App\Support\Store::whatsappNumber() }}" target="_blank" rel="noopener" aria-label="WhatsApp"><i class="ri-whatsapp-line"></i></a>@endif
                 </div>
             </div>
+            <div class="col-6 col-lg-2">
+                <h6>Shop</h6>
+                <a href="{{ route('shop') }}">All products</a>
+                @foreach($nav->take(4) as $c)<a href="{{ route('shop', ['category' => $c->slug]) }}">{{ $c->name }}</a>@endforeach
+                <a href="{{ route('shop', ['sale' => 1]) }}">Sale</a>
+            </div>
+            <div class="col-6 col-lg-2">
+                <h6>Account</h6>
+                @auth<a href="{{ route('account') }}">My account</a><a href="{{ route('account') }}#orders">Track an order</a><a href="{{ route('wishlist.index') }}">Wishlist</a>
+                @else<a href="{{ route('login') }}">Sign in</a><a href="{{ route('register') }}">Create account</a>@endauth
+                <a href="{{ route('cart.index') }}">Shopping bag</a>
+            </div>
+            <div class="col-lg-4">
+                <h6>Get in touch</h6>
+                @if(store_setting('store_address'))<p class="small opacity-75 mb-1"><i class="ri-map-pin-line me-1"></i>{{ store_setting('store_address') }}</p>@endif
+                @if(store_setting('store_phone'))<p class="small mb-1"><a href="tel:{{ store_setting('store_phone') }}"><i class="ri-phone-line me-1"></i>{{ store_setting('store_phone') }}</a></p>@endif
+                @if(store_setting('store_email'))<p class="small mb-1"><a href="mailto:{{ store_setting('store_email') }}"><i class="ri-mail-line me-1"></i>{{ store_setting('store_email') }}</a></p>@endif
+                <a href="{{ route('about') }}">Our story</a>
+            </div>
+        </div>
+        <div class="d-flex flex-wrap justify-content-between gap-2 pt-4 mt-4 border-top border-white border-opacity-10 small opacity-75">
+            <span>© {{ now()->year }} {{ $storeName }}. All rights reserved.</span>
+            <span><i class="ri-lock-line"></i> Payments secured by Paystack &amp; Stripe</span>
         </div>
     </div>
-    <!-- Footer Follow Up Area End -->
-
-    <!-- Footer Image Gallery Area Start -->
-    <!-- <div class="footer-image-gallery">
-        <div class="ruby-container">
-            <div class="image-gallery-wrapper">
-                <div class="row">
-                    <div class="col-lg-12">
-                        <div class="imgage-gallery-carousel owl-carousel">
-                            <div class="gallery-item">
-                                <a href="#"><img src="{{ asset('ruby/ruby/assets/img/gallery-img-1.jpg')}}" alt="Gallery"/></a>
-                            </div>
-                            <div class="gallery-item">
-                                <a href="#"><img src="{{ asset('ruby/ruby/assets/img/gallery-img-2.jpg')}}" alt="Gallery"/></a>
-                            </div>
-                            <div class="gallery-item">
-                                <a href="#"><img src="{{ asset('ruby/ruby/assets/img/gallery-img-3.jpg')}}" alt="Gallery"/></a>
-                            </div>
-                            <div class="gallery-item">
-                                <a href="#"><img src="{{ asset('ruby/ruby/assets/img/gallery-img-4.jpg')}}" alt="Gallery"/></a>
-                            </div>
-                            <div class="gallery-item">
-                                <a href="#"><img src="{{ asset('ruby/ruby/assets/img/gallery-img-3.jpg')}}" alt="Gallery"/></a>
-                            </div>
-                            <div class="gallery-item">
-                                <a href="#"><img src="{{ asset('ruby/ruby/assets/img/gallery-img-2.jpg')}}" alt="Gallery"/></a>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div> -->
-    <!-- Footer Image Gallery Area End -->
-
-    <!-- Copyright Area Start -->
-    <div class="copyright-area">
-        <div class="ruby-container">
-            <div class="row">
-                <div class="col-lg-12 text-center">
-                    <div class="copyright-text">
-                        <p>© LorlahTate, 2025. &nbsp;&nbsp;&nbsp;&nbsp;  <a href="/adminlogin" target="_blank">admin</a></p>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-    <!-- Copyright Area End -->
-
 </footer>
-<!-- Footer Area End -->
 
-<!-- Start All Modal Content -->
-<!--== Product Quick View Modal Area Wrap ==-->
-<div class="modal fade" id="quickView" tabindex="-1" role="dialog">
-    <div class="modal-dialog modal-dialog-centered" role="document">
-        <div class="modal-content">
-            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
-                <span aria-hidden="true"><img src="{{ asset('ruby/ruby/assets/img/cancel.png')}}" alt="Close" class="img-fluid"/></span>
-            </button>
-            <div class="modal-body">
-                <div class="quick-view-content single-product-page-content">
-                    <div class="row">
-                        <!-- Product Thumbnail Start -->
-                        <div class="col-lg-5 col-md-6">
-                            <div class="product-thumbnail-wrap">
-                                <div class="product-thumb-carousel owl-carousel">
-                                    <div class="single-thumb-item">
-                                        <a href="single-product.html"><img class="img-fluid"
-                                                                           src="{{ asset('ruby/ruby/assets/img/single-pro-thumb.jpg')}}"
-                                                                           alt="Product"/></a>
-                                    </div>
+<div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastBox" style="z-index:2000"></div>
 
-                                    <div class="single-thumb-item">
-                                        <a href="single-product.html"><img class="img-fluid"
-                                                                           src="{{ asset('ruby/ruby/assets/img/single-pro-thumb-2.jpg')}}"
-                                                                           alt="Product"/></a>
-                                    </div>
-
-                                    <div class="single-thumb-item">
-                                        <a href="single-product.html"><img class="img-fluid"
-                                                                           src="{{ asset('ruby/ruby/assets/img/single-pro-thumb-3.jpg')}}"
-                                                                           alt="Product"/></a>
-                                    </div>
-
-                                    <div class="single-thumb-item">
-                                        <a href="single-product.html"><img class="img-fluid"
-                                                                           src="{{ asset('ruby/ruby/assets/img/single-pro-thumb-4.jpg')}}"
-                                                                           alt="Product"/></a>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <!-- Product Thumbnail End -->
-
-                        <!-- Product Details Start -->
-                        <div class="col-lg-7 col-md-6 mt-5 mt-md-0">
-                            <div class="product-details">
-                                <h2><a href="single-product.html">Crown Summit Backpack</a></h2>
-
-                                <div class="rating">
-                                    <i class="fa fa-star"></i>
-                                    <i class="fa fa-star"></i>
-                                    <i class="fa fa-star"></i>
-                                    <i class="fa fa-star-half"></i>
-                                    <i class="fa fa-star-o"></i>
-                                </div>
-
-                                <span class="price">$52.00</span>
-
-                                <div class="product-info-stock-sku">
-                                    <span class="product-stock-status">In Stock</span>
-                                    <span class="product-sku-status ms-5"><strong>SKU</strong> MH03</span>
-                                </div>
-
-                                <p class="products-desc">Ideal for cold-weathered training worked lorem ipsum outdoors,
-                                    the Chaz Hoodie promises superior warmth with every wear. Thick material blocks out
-                                    the wind as ribbed cuffs and bottom band seal in body heat Lorem ipsum dolor sit
-                                    amet, consectetur adipisicing elit. Enim, reprehenderit.</p>
-                                <div class="shopping-option-item">
-                                    <h4>Color</h4>
-                                    <ul class="color-option-select d-flex">
-                                        <li class="color-item black">
-                                            <div class="color-hvr">
-                                                <span class="color-fill"></span>
-                                                <span class="color-name">Black</span>
-                                            </div>
-                                        </li>
-
-                                        <li class="color-item green">
-                                            <div class="color-hvr">
-                                                <span class="color-fill"></span>
-                                                <span class="color-name">green</span>
-                                            </div>
-                                        </li>
-
-                                        <li class="color-item orange">
-                                            <div class="color-hvr">
-                                                <span class="color-fill"></span>
-                                                <span class="color-name">Orange</span>
-                                            </div>
-                                        </li>
-                                    </ul>
-                                </div>
-
-                                <div class="product-quantity d-flex align-items-center">
-                                    <div class="quantity-field">
-                                        <label for="qty">Qty</label>
-                                        <input type="number" id="qty" min="1" max="100" value="1"/>
-                                    </div>
-
-                                    <a href="cart.html" class="btn btn-add-to-cart">Add to Cart</a>
-                                </div>
-                            </div>
-                        </div>
-                        <!-- Product Details End -->
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-<!--== Product Quick View Modal Area End ==-->
-<!-- End All Modal Content -->
-
-<!-- Scroll to Top Start -->
-<a href="#" class="scrolltotop"><i class="fa fa-angle-up"></i></a>
-<!-- Scroll to Top End -->
-
-
-<!--=======================Javascript============================-->
-<!--=== Jquery Min Js ===-->
-<script src="{{ asset('ruby/ruby/assets/js/vendor/jquery.min.js')}}"></script>
-<!--=== Jquery Migrate Min Js ===-->
-<script src="{{ asset('ruby/ruby/assets/js/vendor/jquery-migrate.min.js')}}"></script>
-<!--=== Bootstrap Min Js ===-->
-<script src="{{ asset('ruby/ruby/assets/js/vendor/bootstrap.min.js')}}"></script>
-<!--=== Plugins Min Js ===-->
-<script src="{{ asset('ruby/ruby/assets/js/plugins.js')}}"></script>
-
-<!--=== Active Js ===-->
-<script src="{{ asset('ruby/ruby/assets/js/active.js')}}"></script>
+<script src="{{ asset('admin-theme/libs/bootstrap/js/bootstrap.bundle.min.js') }}"></script>
+<script>
+    window.Shop = {
+        csrf: document.querySelector('meta[name="csrf-token"]').content,
+        loginUrl: @json(route('login')),
+        cartUrl: @json(route('cart.store')),
+        cartBase: @json(url('cart')),
+        wishlistUrl: @json(route('wishlist.store')),
+        signedIn: @json(auth()->check()),
+        flash: {!! json_encode(array_filter(['success' => session('success'), 'error' => session('error'), 'info' => session('info') ?? session('status'), 'warning' => session('warning')]), JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) !!}
+    };
+</script>
+<script src="{{ asset('shop-theme/shop.js') }}?v={{ @filemtime(public_path('shop-theme/shop.js')) }}"></script>
+@stack('scripts')
 </body>
-
 </html>

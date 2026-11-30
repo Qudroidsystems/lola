@@ -2,259 +2,111 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\CartItem;
+use App\Models\Product;
+use App\Services\CartService;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
 
 class CartController extends Controller
 {
-    /**
-     * Display the user's cart (non-AJAX).
-     */
+    public function __construct(private CartService $cart)
+    {
+    }
+
     public function index()
     {
-        if (!auth()->check()) {
-            Log::info('Cart Index: No authenticated user');
-            return redirect()->route('userlogin')->with('error', 'Please log in to view your cart.');
-        }
+        $notices = $this->cart->reconcileStock();
+        $lines = $this->cart->lines();
+        $totals = $this->cart->totals();
 
-        Log::info('Cart Index accessed', [
-            'user_id' => auth()->id(),
-            'email' => auth()->user()->email
-        ]);
-
-        $cartItems = auth()->user()->cartItems()->with('product')->get();
-
-        $total = $cartItems->sum(function ($item) {
-            $price = $item->product->sale_price ?? $item->product->base_price ?? 0;
-            return $price * $item->quantity;
-        });
-
-        return view('frontend.cart', compact('cartItems', 'total'));
+        return view('frontend.cart', compact('lines', 'totals', 'notices'));
     }
 
-    /**
-     * Add a product to the cart (AJAX support).
-     */
+    /** JSON snapshot used by the header mini-cart. */
+    public function summary()
+    {
+        return response()->json($this->payload());
+    }
+
     public function store(Request $request)
     {
-        $request->validate([
-            'product_id' => 'required|exists:products,id',
-            'quantity'   => 'sometimes|integer|min:1'
+        $data = $request->validate([
+            'product_id' => 'required|integer|exists:products,id',
+            'quantity'   => 'sometimes|integer|min:1|max:999',
         ]);
 
-        if (!auth()->check()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Please log in to add items to cart.'
-            ], 401);
-        }
+        $product = Product::findOrFail($data['product_id']);
 
         try {
-            $quantity = $request->quantity ?? 1;
-
-            $cartItem = auth()->user()->cartItems()->updateOrCreate(
-                ['product_id' => $request->product_id],
-                ['quantity' => DB::raw("quantity + {$quantity}")]
-            );
-
-            Log::info('Product added to cart', [
-                'user_id'           => auth()->id(),
-                'email'             => auth()->user()->email,
-                'product_id'        => $request->product_id,
-                'quantity_added'    => $quantity,
-                'new_total_quantity'=> $cartItem->quantity
-            ]);
-
-            return response()->json([
-                'success'    => true,
-                'message'    => 'Product added to cart successfully!',
-                'cart_count' => auth()->user()->cartItems()->count(),
-                'cart_item'  => $cartItem->load('product') // Optional
-            ]);
-        } catch (\Exception $e) {
-            Log::error('Cart store failed', [
-                'user_id' => auth()->id(),
-                'error'   => $e->getMessage(),
-                'trace'   => $e->getTraceAsString()
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to add to cart: ' . $e->getMessage()
-            ], 500);
+            $this->cart->add($product, (int) ($data['quantity'] ?? 1));
+        } catch (\RuntimeException $e) {
+            return $this->respond($request, false, $e->getMessage(), 422);
         }
+
+        if ($request->boolean('buy_now')) {
+            return redirect()->route('checkout');
+        }
+
+        return $this->respond($request, true, "{$product->name} added to your cart.");
     }
 
-    /**
-     * Update cart item quantity (AJAX support).
-     */
-    public function update(Request $request, string $id)
+    public function update(Request $request, int $product)
     {
-        if (!auth()->check()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Please log in to update your cart.'
-            ], 401);
-        }
-
-        $request->validate([
-            'quantity' => 'required|integer|min:1'
-        ]);
-
-        $cartItem = CartItem::findOrFail($id);
-
-        // Safe type-tolerant ownership check
-        if ($cartItem->user_id != auth()->id()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Unauthorized action.'
-            ], 403);
-        }
+        $data = $request->validate(['quantity' => 'required|integer|min:0|max:999']);
 
         try {
-            $cartItem->update(['quantity' => $request->quantity]);
-
-            Log::info('Cart item updated', [
-                'cart_item_id' => $id,
-                'user_id'      => auth()->id(),
-                'new_quantity' => $request->quantity
-            ]);
-
-            return response()->json([
-                'success'    => true,
-                'message'    => 'Cart updated successfully!',
-                'cart_count' => auth()->user()->cartItems()->count()
-            ]);
-        } catch (\Exception $e) {
-            Log::error('Cart update failed', [
-                'cart_item_id' => $id,
-                'error'        => $e->getMessage()
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to update cart: ' . $e->getMessage()
-            ], 500);
+            $this->cart->update($product, (int) $data['quantity']);
+        } catch (\RuntimeException $e) {
+            return $this->respond($request, false, $e->getMessage(), 422);
         }
+
+        return $this->respond($request, true, 'Cart updated.');
     }
 
-    /**
-     * Remove a specific item from the cart (AJAX support).
-     */
-    public function destroy(string $id)
+    public function destroy(Request $request, int $product)
     {
-        if (!auth()->check()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Please log in to remove items from cart.'
-            ], 401);
-        }
-
-        $cartItem = CartItem::find($id);
-
-        if (!$cartItem) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Cart item not found (ID: ' . $id . ')'
-            ], 404);
-        }
-
-        // Safe type-tolerant ownership check (handles string vs int)
-        if ($cartItem->user_id != auth()->id()) {
-            return response()->json([
-                'success' => false,
-                'message' => "Unauthorized action. Item belongs to user ID {$cartItem->user_id}, current user is " . auth()->id()
-            ], 403);
-        }
-
-        try {
-            $cartItem->delete();
-
-            Log::info('Cart item removed successfully', [
-                'cart_item_id' => $id,
-                'user_id'      => auth()->id()
-            ]);
-
-            return response()->json([
-                'success'    => true,
-                'message'    => 'Item removed from cart!',
-                'cart_count' => auth()->user()->cartItems()->count()
-            ]);
-        } catch (\Exception $e) {
-            Log::error('Cart destroy failed', [
-                'cart_item_id' => $id,
-                'error'        => $e->getMessage(),
-                'trace'        => $e->getTraceAsString()
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to remove item: ' . $e->getMessage()
-            ], 500);
-        }
+        $this->cart->remove($product);
+        return $this->respond($request, true, 'Item removed from your cart.');
     }
 
-    /**
-     * Clear all items from the authenticated user's cart (AJAX support).
-     */
-    public function clear()
+    public function clear(Request $request)
     {
-        if (!auth()->check()) {
-            return response()->json([
-                'success' => false,
-                'message' => 'Please log in to clear your cart.'
-            ], 401);
-        }
-
-        try {
-            auth()->user()->cartItems()->delete();
-
-            Log::info('Cart cleared successfully', [
-                'user_id' => auth()->id()
-            ]);
-
-            return response()->json([
-                'success' => true,
-                'message' => 'Cart cleared successfully!',
-                'cart_count' => 0
-            ]);
-        } catch (\Exception $e) {
-            Log::error('Cart clear failed', [
-                'user_id' => auth()->id(),
-                'error'   => $e->getMessage()
-            ]);
-
-            return response()->json([
-                'success' => false,
-                'message' => 'Failed to clear cart: ' . $e->getMessage()
-            ], 500);
-        }
+        $this->cart->clear();
+        return $this->respond($request, true, 'Your cart is now empty.');
     }
 
-    /**
-     * Redirect to checkout (non-AJAX).
-     */
-    public function checkout()
+    private function payload(): array
     {
-        if (!auth()->check()) {
-            return redirect()->route('userlogin')->with('error', 'Please log in to proceed to checkout.');
+        $this->cart->forget();
+        $totals = $this->cart->totals();
+        return [
+            'cart_count' => $this->cart->count(),
+            'subtotal'   => $totals['subtotal'],
+            'shipping'   => $totals['shipping'],
+            'tax'        => $totals['tax'],
+            'total'      => $totals['total'],
+            'formatted'  => [
+                'subtotal' => money($totals['subtotal']),
+                'shipping' => $totals['shipping'] > 0 ? money($totals['shipping']) : 'Free',
+                'tax'      => money($totals['tax']),
+                'total'    => money($totals['total']),
+            ],
+            'items' => $this->cart->lines()->map(fn ($l) => [
+                'product_id' => $l->product_id,
+                'name'       => $l->product->name,
+                'quantity'   => $l->quantity,
+                'price'      => money($l->price),
+                'line_total' => money($l->line_total),
+                'image'      => $l->product->image_url,
+                'url'        => route('shop.show', $l->product_id),
+            ])->values(),
+        ];
+    }
+
+    private function respond(Request $request, bool $ok, string $message, int $status = 200)
+    {
+        if ($request->expectsJson()) {
+            return response()->json(array_merge(['success' => $ok, 'message' => $message], $this->payload()), $ok ? 200 : $status);
         }
-
-        $cartItems = auth()->user()->cartItems()->with('product')->get();
-
-        if ($cartItems->isEmpty()) {
-            return redirect()->route('cart.index')->with('error', 'Your cart is empty.');
-        }
-
-        $total = $cartItems->sum(function ($item) {
-            return ($item->product->sale_price ?? $item->product->base_price ?? 0) * $item->quantity;
-        });
-
-        $shipping = $total > 500 ? 0 : 50;
-        $total += $shipping;
-
-        return view('frontend.checkout', compact('cartItems', 'total', 'shipping'));
+        return back()->with($ok ? 'success' : 'error', $message);
     }
 }

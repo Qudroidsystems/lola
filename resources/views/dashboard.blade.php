@@ -1,554 +1,273 @@
 @extends('layouts.master')
+@section('title', 'Dashboard')
 
 @section('content')
-    <!--begin::Main-->
-    <div class="app-main flex-column flex-row-fluid" id="kt_app_main">
-        <!--begin::Content wrapper-->
-        <div class="d-flex flex-column flex-column-fluid">
-            <!--begin::Toolbar-->
-            <div id="kt_app_toolbar" class="app-toolbar py-3 py-lg-6">
-                <div id="kt_app_toolbar_container" class="app-container container-xxl d-flex flex-stack">
-                    <!--begin::Page title-->
-                    <div class="page-title d-flex flex-column justify-content-center flex-wrap me-3">
-                        <h1 class="page-heading d-flex text-dark fw-bold fs-3 flex-column justify-content-center my-0">
-                            Dashboard
-                        </h1>
-                        <!--begin::Breadcrumb-->
-                        <ul class="breadcrumb breadcrumb-separatorless fw-semibold fs-7 my-0 pt-1">
-                            <li class="breadcrumb-item text-muted">
-                                <a href="/dashboard" class="text-muted text-hover-primary">Home</a>
-                            </li>
-                            <li class="breadcrumb-item">
-                                <span class="bullet bg-gray-400 w-5px h-2px"></span>
-                            </li>
-                            <li class="breadcrumb-item text-muted">Dashboards</li>
-                        </ul>
-                        <!--end::Breadcrumb-->
-                    </div>
-                    <!--end::Page title-->
-                </div>
+@php
+    $c = $summary['current']; $ch = $summary['change'];
+    $ranges = ['today' => 'Today', '7d' => '7 days', '30d' => '30 days', 'this_month' => 'This month', '90d' => '90 days', '12m' => '12 months'];
+    $currentRange = request('range', '30d');
+@endphp
+
+@include('layouts.partials.hero', [
+    'title' => 'Good ' . (now()->hour < 12 ? 'morning' : (now()->hour < 17 ? 'afternoon' : 'evening')) . ', ' . \Illuminate\Support\Str::before(auth()->user()->name, ' '),
+    'subtitle' => "Here's how " . $storeName . ' is doing — ' . strtolower($label) . ' (' . $from->format('d M') . ' – ' . $to->format('d M Y') . ').',
+    'icon' => 'ri-dashboard-2-line',
+    'pills' => [
+        '<i class="ri-money-dollar-circle-line"></i> All-time revenue ' . money($allTime['revenue']),
+        '<i class="ri-shopping-bag-3-line"></i> ' . number_format($allTime['orders']) . ' orders',
+        '<i class="ri-user-heart-line"></i> ' . number_format($allTime['customers']) . ' customers',
+        '<i class="ri-t-shirt-2-line"></i> ' . number_format($allTime['products']) . ' products',
+    ],
+    'actions' => '<a href="' . route('orders.index') . '" class="cb-hero-btn"><i class="ri-shopping-bag-3-line"></i> Orders</a><a href="' . route('product.create') . '" class="cb-hero-btn"><i class="ri-add-line"></i> Add product</a>',
+])
+
+<div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+    <div class="term-chips">
+        @foreach($ranges as $key => $text)
+            <a href="{{ route('dashboard', ['range' => $key]) }}" class="term-chip {{ $currentRange === $key ? 'active' : '' }}">{{ $text }}</a>
+        @endforeach
+    </div>
+    <form class="d-flex gap-2 align-items-center" method="GET" action="{{ route('dashboard') }}">
+        <input type="hidden" name="range" value="custom">
+        <input type="date" name="from" class="form-control form-control-sm" value="{{ $from->toDateString() }}" max="{{ now()->toDateString() }}">
+        <span class="text-muted small">to</span>
+        <input type="date" name="to" class="form-control form-control-sm" value="{{ $to->toDateString() }}" max="{{ now()->toDateString() }}">
+        <button class="btn btn-sm btn-primary">Apply</button>
+    </form>
+</div>
+
+{{-- Attention bar --}}
+@if($attention['pending'] || $attention['to_ship'] || $attention['awaiting_pay'] || $attention['low_stock'] || $attention['out_of_stock'])
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <div class="cb-banner warning mb-0 flex-wrap">
+            <i class="ri-alarm-warning-line"></i>
+            <div class="d-flex flex-wrap gap-3 align-items-center">
+                <strong>Needs attention:</strong>
+                @if($attention['pending'])<a class="text-reset" href="{{ route('orders.index', ['status' => 'pending']) }}"><b>{{ $attention['pending'] }}</b> new orders</a>@endif
+                @if($attention['to_ship'])<a class="text-reset" href="{{ route('orders.index', ['status' => 'processing', 'payment_status' => 'paid']) }}"><b>{{ $attention['to_ship'] }}</b> paid &amp; ready to ship</a>@endif
+                @if($attention['awaiting_pay'])<a class="text-reset" href="{{ route('orders.index', ['payment_status' => 'unpaid']) }}"><b>{{ $attention['awaiting_pay'] }}</b> awaiting payment</a>@endif
+                @if($attention['low_stock'])<a class="text-reset" href="{{ route('product.index', ['stock' => 'low']) }}"><b>{{ $attention['low_stock'] }}</b> low on stock</a>@endif
+                @if($attention['out_of_stock'])<a class="text-reset" href="{{ route('product.index', ['stock' => 'out']) }}"><b>{{ $attention['out_of_stock'] }}</b> out of stock</a>@endif
             </div>
-            <!--end::Toolbar-->
-
-            <!--begin::Content-->
-            <div id="kt_app_content" class="app-content flex-column-fluid">
-                <div id="kt_app_content_container" class="app-container container-xxl">
-                    @if (session('error'))
-                        <div class="alert alert-danger">{{ session('error') }}</div>
-                    @endif
-                    <!--begin::Row-->
-                    <div class="row g-5 g-xl-10 mb-xl-10">
-                        <!--begin::Col-->
-                        <div class="col-md-6 col-lg-6 col-xl-6 col-xxl-3 mb-md-5 mb-xl-10">
-                            <!--begin::Card widget 4 (Expected Earnings)-->
-                            <div class="card card-flush h-md-50 mb-5 mb-xl-10">
-                                <div class="card-header pt-5">
-                                    <div class="card-title d-flex flex-column">
-                                        <div class="d-flex align-items-center">
-                                            <span class="fs-4 fw-semibold text-gray-400 me-1 align-self-start">RM</span>
-                                            <span class="fs-2hx fw-bold text-dark me-2 lh-1 ls-n2">{{ number_format($expectedEarnings ?? 0, 2, '.', ',') }}</span>
-                                            <span class="badge badge-light-{{ $earningsChange >= 0 ? 'success' : 'danger' }} fs-base">
-                                                <i class="ki-duotone ki-arrow-{{ $earningsChange >= 0 ? 'up' : 'down' }} fs-5 text-{{ $earningsChange >= 0 ? 'success' : 'danger' }} ms-n1">
-                                                    <span class="path1"></span><span class="path2"></span>
-                                                </i>
-                                                {{ number_format(abs($earningsChange), 1) }}%
-                                            </span>
-                                        </div>
-                                        <span class="text-gray-400 pt-1 fw-semibold fs-6">Expected Earnings</span>
-                                    </div>
-                                </div>
-                                <div class="card-body pt-2 pb-4 d-flex align-items-center">
-                                    <div class="d-flex flex-center me-5 pt-2">
-                                        <div id="kt_card_widget_4_chart" style="min-width: 70px; min-height: 70px" data-kt-size="70" data-kt-line="11"></div>
-                                    </div>
-                                    <div class="d-flex flex-column content-justify-center w-100">
-                                        @foreach (array_slice($categorySales, 0, 3) as $category => $total)
-                                            <div class="d-flex fs-6 fw-semibold align-items-center my-1">
-                                                <div class="bullet w-8px h-6px rounded-2 {{ $loop->index == 0 ? 'bg-danger' : ($loop->index == 1 ? 'bg-primary' : 'bg-light') }} me-3"></div>
-                                                <div class="text-gray-500 flex-grow-1 me-4">{{ $category }}</div>
-                                                <div class="fw-bolder text-gray-700 text-xxl-end">RM {{ number_format($total ?? 0, 2, '.', ',') }}</div>
-                                            </div>
-                                        @endforeach
-                                    </div>
-                                </div>
-                            </div>
-                            <!--end::Card widget 4-->
-
-                            <!--begin::Card widget 5 (Orders This Month)-->
-                            <div class="card card-flush h-md-50 mb-xl-10">
-                                <div class="card-header pt-5">
-                                    <div class="card-title d-flex flex-column">
-                                        <div class="d-flex align-items-center">
-                                            <span class="fs-2hx fw-bold text-dark me-2 lh-1 ls-n2">{{ $ordersThisMonth }}</span>
-                                            <span class="badge badge-light-{{ $ordersChange >= 0 ? 'success' : 'danger' }} fs-base">
-                                                <i class="ki-duotone ki-arrow-{{ $ordersChange >= 0 ? 'up' : 'down' }} fs-5 text-{{ $ordersChange >= 0 ? 'success' : 'danger' }} ms-n1">
-                                                    <span class="path1"></span><span class="path2"></span>
-                                                </i>
-                                                {{ number_format(abs($ordersChange), 1) }}%
-                                            </span>
-                                        </div>
-                                        <span class="text-gray-400 pt-1 fw-semibold fs-6">Orders This Month</span>
-                                    </div>
-                                </div>
-                                <div class="card-body d-flex align-items-end pt-0">
-                                    <div class="d-flex align-items-center flex-column mt-3 w-100">
-                                        <div class="d-flex justify-content-between w-100 mt-auto mb-2">
-                                            <span class="fw-bolder fs-6 text-dark">{{ max(0, 3000 - $ordersThisMonth) }} to Goal</span>
-                                            <span class="fw-bold fs-6 text-gray-400">{{ round(($ordersThisMonth / 3000) * 100) }}%</span>
-                                        </div>
-                                        <div class="h-8px mx-3 w-100 bg-light-success rounded">
-                                            <div class="bg-success rounded h-8px" role="progressbar" style="width: {{ round(($ordersThisMonth / 3000) * 100) }}%;" aria-valuenow="{{ $ordersThisMonth }}" aria-valuemin="0" aria-valuemax="3000"></div>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                            <!--end::Card widget 5-->
-                        </div>
-                        <!--end::Col-->
-
-                        <!--begin::Col-->
-                        <div class="col-md-6 col-lg-6 col-xl-6 col-xxl-3 mb-md-5 mb-xl-10">
-                            <!--begin::Card widget 6 (Average Daily Sales)-->
-                            <div class="card card-flush h-md-50 mb-5 mb-xl-10">
-                                <div class="card-header pt-5">
-                                    <div class="card-title d-flex flex-column">
-                                        <div class="d-flex align-items-center">
-                                            <span class="fs-4 fw-semibold text-gray-400 me-1 align-self-start">RM</span>
-                                            <span class="fs-2hx fw-bold text-dark me-2 lh-1 ls-n2">{{ number_format($avgDailySales ?? 0, 2, '.', ',') }}</span>
-                                            <span class="badge badge-light-{{ $avgSalesChange >= 0 ? 'success' : 'danger' }} fs-base">
-                                                <i class="ki-duotone ki-arrow-{{ $avgSalesChange >= 0 ? 'up' : 'down' }} fs-5 text-{{ $avgSalesChange >= 0 ? 'success' : 'danger' }} ms-n1">
-                                                    <span class="path1"></span><span class="path2"></span>
-                                                </i>
-                                                {{ number_format(abs($avgSalesChange), 1) }}%
-                                            </span>
-                                        </div>
-                                        <span class="text-gray-400 pt-1 fw-semibold fs-6">Average Daily Sales</span>
-                                    </div>
-                                </div>
-                                <div class="card-body d-flex align-items-end px-0 pb-0">
-                                    <div id="kt_card_widget_6_chart" class="w-100" style="height: 80px"></div>
-                                </div>
-                            </div>
-                            <!--end::Card widget 6-->
-
-                            <!--begin::Card widget 7 (New Customers)-->
-                            <div class="card card-flush h-md-50 mb-xl-10">
-                                <div class="card-header pt-5">
-                                    <div class="card-title d-flex flex-column">
-                                        <span class="fs-2hx fw-bold text-dark me-2 lh-1 ls-n2">{{ number_format($newCustomersCount, 0) }}</span>
-                                        <span class="text-gray-400 pt-1 fw-semibold fs-6">New Customers This Month</span>
-                                    </div>
-                                </div>
-                                <div class="card-body d-flex flex-column justify-content-end pe-0">
-                                    <span class="fs-6 fw-bolder text-gray-800 d-block mb-2">Recent Customers</span>
-                                    <div class="symbol-group symbol-hover flex-nowrap">
-                                        @foreach ($recentCustomers as $customer)
-                                            <div class="symbol symbol-35px symbol-circle" data-bs-toggle="tooltip" title="{{ $customer->name }}">
-                                                <span class="symbol-label bg-{{ ['primary', 'warning', 'danger'][rand(0,2)] }} text-inverse-{{ ['primary', 'warning', 'danger'][rand(0,2)] }} fw-bold">{{ substr($customer->name, 0, 1) }}</span>
-                                            </div>
-                                        @endforeach
-                                        <a href="#" class="symbol symbol-35px symbol-circle" data-bs-toggle="modal" data-bs-target="#kt_modal_view_users">
-                                            <span class="symbol-label bg-light text-gray-400 fs-8 fw-bold">+{{ max(0, $newCustomersCount - 6) }}</span>
-                                        </a>
-                                    </div>
-                                </div>
-                            </div>
-                            <!--end::Card widget 7-->
-                        </div>
-                        <!--end::Col-->
-
-                        <!--begin::Col-->
-                        <div class="col-lg-12 col-xl-12 col-xxl-6 mb-5 mb-xl-0">
-                            <!--begin::Chart widget 3 (Sales This Month)-->
-                            <div class="card card-flush overflow-hidden h-md-100">
-                                <div class="card-header py-5">
-                                    <h3 class="card-title align-items-start flex-column">
-                                        <span class="card-label fw-bold text-dark">Sales This Month</span>
-                                        <span class="text-gray-400 mt-1 fw-semibold fs-6">Users from all channels</span>
-                                    </h3>
-                                    <div class="card-toolbar">
-                                        <button class="btn btn-icon btn-color-gray-400 btn-active-color-primary justify-content-end"
-                                            data-kt-menu-trigger="click"
-                                            data-kt-menu-placement="bottom-end"
-                                            data-kt-menu-overflow="true">
-                                            <i class="ki-duotone ki-dots-square fs-1"><span class="path1"></span><span class="path2"></span><span class="path3"></span><span class="path4"></span></i>
-                                        </button>
-                                        <!--begin::Menu 2-->
-                                        <div class="menu menu-sub menu-sub-dropdown menu-column menu-rounded menu-gray-800 menu-state-bg-light-primary fw-semibold w-200px" data-kt-menu="true">
-                                            <div class="menu-item px-3">
-                                                <div class="menu-content fs-6 text-dark fw-bold px-3 py-4">Quick Actions</div>
-                                            </div>
-                                            <div class="separator mb-3 opacity-75"></div>
-                                            <div class="menu-item px-3">
-                                                <a href="#" class="menu-link px-3">New Ticket</a>
-                                            </div>
-                                            <div class="menu-item px-3">
-                                                <a href="#" class="menu-link px-3">New Customer</a>
-                                            </div>
-                                            <div class="menu-item px-3" data-kt-menu-trigger="hover" data-kt-menu-placement="right-start">
-                                                <a href="#" class="menu-link px-3">
-                                                    <span class="menu-title">New Group</span>
-                                                    <span class="menu-arrow"></span>
-                                                </a>
-                                                <div class="menu-sub menu-sub-dropdown w-175px py-4">
-                                                    <div class="menu-item px-3">
-                                                        <a href="#" class="menu-link px-3">Admin Group</a>
-                                                    </div>
-                                                    <div class="menu-item px-3">
-                                                        <a href="#" class="menu-link px-3">Staff Group</a>
-                                                    </div>
-                                                    <div class="menu-item px-3">
-                                                        <a href="#" class="menu-link px-3">Member Group</a>
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <div class="menu-item px-3">
-                                                <a href="#" class="menu-link px-3">New Contact</a>
-                                            </div>
-                                            <div class="separator mt-3 opacity-75"></div>
-                                            <div class="menu-item px-3">
-                                                <div class="menu-content px-3 py-3">
-                                                    <a class="btn btn-primary btn-sm px-4" href="#">Generate Reports</a>
-                                                </div>
-                                            </div>
-                                        </div>
-                                        <!--end::Menu 2-->
-                                    </div>
-                                </div>
-                                <div class="card-body d-flex justify-content-between flex-column pb-1 px-0">
-                                    <div class="px-9 mb-5">
-                                        <div class="d-flex mb-2">
-                                            <span class="fs-4 fw-semibold text-gray-400 me-1">RM</span>
-                                            <span class="fs-2hx fw-bold text-gray-800 me-2 lh-1 ls-n2">{{ number_format($expectedEarnings ?? 0, 2, '.', ',') }}</span>
-                                        </div>
-                                        <span class="fs-6 fw-semibold text-gray-400">Another RM {{ number_format(max(0, 50000 - $expectedEarnings), 2, '.', ',') }} to Goal</span>
-                                    </div>
-                                    <div id="kt_charts_widget_3" class="min-h-auto ps-4 pe-6" style="height: 300px"></div>
-                                </div>
-                            </div>
-                            <!--end::Chart widget 3-->
-                        </div>
-                        <!--end::Col-->
-                    </div>
-                    <!--end::Row-->
-
-                    <!--begin::Row-->
-                    <div class="row gy-5 g-xl-10">
-                        <!--begin::Col-->
-                        <div class="col-xl-4 mb-xl-10"></div>
-                        <!--end::Col-->
-
-                        <!--begin::Col-->
-                        <div class="col-xl-12 mb-5 mb-xl-10">
-                            <!--begin::Table Widget 4 (Product Orders)-->
-                            <div class="card card-flush h-xl-100">
-                                <div class="card-header pt-7">
-                                    <h3 class="card-title align-items-start flex-column">
-                                        <span class="card-label fw-bold text-gray-800">Product Orders</span>
-                                        <span class="text-gray-400 mt-1 fw-semibold fs-6">Avg. {{ round($ordersThisMonth / max(1, \Carbon\Carbon::now()->day)) }} orders per day</span>
-                                    </h3>
-                                    <div class="card-toolbar">
-                                        <div class="d-flex flex-stack flex-wrap gap-4">
-                                            <div class="d-flex align-items-center fw-bold">
-                                                <div class="text-gray-400 fs-7 me-2">Category</div>
-                                                <select class="form-select form-select-transparent text-gray-800 fs-base lh-1 fw-bold py-0 ps-3 w-auto" data-control="select2" data-hide-search="true" data-dropdown-css-class="w-150px" data-placeholder="Select an option">
-                                                    <option value="Show All" selected>Show All</option>
-                                                    @foreach ($categorySales as $category => $total)
-                                                        <option value="{{ $category }}">{{ $category }}</option>
-                                                    @endforeach
-                                                </select>
-                                            </div>
-                                            <div class="d-flex align-items-center fw-bold">
-                                                <div class="text-gray-400 fs-7 me-2">Status</div>
-                                                <select class="form-select form-select-transparent text-dark fs-7 lh-1 fw-bold py-0 ps-3 w-auto" data-control="select2" data-hide-search="true" data-dropdown-css-class="w-150px" data-placeholder="Select an option" data-kt-table-widget-4="filter_status">
-                                                    <option value="Show All" selected>Show All</option>
-                                                    <option value="pending">Pending</option>
-                                                    <option value="completed">Completed</option>
-                                                    <option value="rejected">Rejected</option>
-                                                </select>
-                                            </div>
-                                            <div class="position-relative my-1">
-                                                <i class="ki-duotone ki-magnifier fs-2 position-absolute top-50 translate-middle-y ms-4"><span class="path1"></span><span class="path2"></span></i>
-                                                <input type="text" data-kt-table-widget-4="search" class="form-control w-150px fs-7 ps-12" placeholder="Search" />
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <div class="card-body pt-2">
-                                    <table class="table align-middle table-row-dashed fs-6 gy-3" id="kt_table_widget_4_table">
-                                        <thead>
-                                            <tr class="text-start text-gray-400 fw-bold fs-7 text-uppercase gs-0">
-                                                <th class="min-w-100px">Order ID</th>
-                                                <th class="text-end min-w-100px">Created</th>
-                                                <th class="text-end min-w-125px">Customer</th>
-                                                <th class="text-end min-w-100px">Total</th>
-                                                <th class="text-end min-w-100px">Profit</th>
-                                                <th class="text-end min-w-50px">Status</th>
-                                                <th class="text-end"></th>
-                                            </tr>
-                                        </thead>
-                                        <tbody class="fw-bold text-gray-600">
-                                            @foreach ($productOrders as $order)
-                                                <tr>
-                                                    <td>
-                                                        <a href="#" class="text-gray-800 text-hover-primary">#{{ $order['id'] }}</a>
-                                                    </td>
-                                                    <td class="text-end">{{ $order['created_at'] }}</td>
-                                                    <td class="text-end">
-                                                        <a href="#" class="text-gray-600 text-hover-primary">{{ $order['customer'] }}</a>
-                                                    </td>
-                                                    <td class="text-end">RM {{ number_format($order['total'] ?? 0, 2, '.', ',') }}</td>
-                                                    <td class="text-end">RM {{ number_format($order['profit'] ?? 0, 2, '.', ',') }}</td>
-                                                    <td class="text-end">
-                                                        <span class="badge py-3 px-4 fs-7 badge-light-{{ $order['status'] == 'completed' ? 'success' : ($order['status'] == 'pending' ? 'warning' : 'danger') }}">{{ ucfirst($order['status']) }}</span>
-                                                    </td>
-                                                    <td class="text-end">
-                                                        <button type="button" class="btn btn-sm btn-icon btn-light btn-active-light-primary toggle h-25px w-25px" data-kt-table-widget-4="expand_row">
-                                                            <i class="ki-duotone ki-plus fs-4 m-0 toggle-off"></i>
-                                                            <i class="ki-duotone ki-minus fs-4 m-0 toggle-on"></i>
-                                                        </button>
-                                                    </td>
-                                                </tr>
-                                                <tr data-kt-table-widget-4="subtable_template" class="d-none">
-                                                    <td colspan="7">
-                                                        <div class="text-gray-800 fs-6 fw-bold mb-2">Cart Items for {{ $order['customer'] }}</div>
-                                                        <div class="d-flex align-items-center gap-3">
-                                                            <a href="#" class="symbol symbol-50px bg-secondary bg-opacity-25 rounded">
-                                                                <img src="#" data-kt-src-path="/metronic8/demo1/assets/media/stock/ecommerce/" alt="" data-kt-table-widget-4="template_image" />
-                                                            </a>
-                                                            <div class="d-flex flex-column text-muted">
-                                                                <a href="#" class="text-gray-800 text-hover-primary fw-bold" data-kt-table-widget-4="template_name">Product name</a>
-                                                                <div class="fs-7" data-kt-table-widget-4="template_description">Product description</div>
-                                                            </div>
-                                                        </div>
-                                                    </td>
-                                                    <td class="text-end">
-                                                        <div class="text-gray-800 fs-7">Cost</div>
-                                                        <div class="text-muted fs-7 fw-bold" data-kt-table-widget-4="template_cost">1</div>
-                                                    </td>
-                                                    <td class="text-end">
-                                                        <div class="text-gray-800 fs-7">Qty</div>
-                                                        <div class="text-muted fs-7 fw-bold" data-kt-table-widget-4="template_qty">1</div>
-                                                    </td>
-                                                    <td class="text-end">
-                                                        <div class="text-gray-800 fs-7">Total</div>
-                                                        <div class="text-muted fs-7 fw-bold" data-kt-table-widget-4="template_total">name</div>
-                                                    </td>
-                                                    <td class="text-end">
-                                                        <div class="text-gray-800 fs-7 me-3">On hand</div>
-                                                        <div class="text-muted fs-7 fw-bold" data-kt-table-widget-4="template_stock">32</div>
-                                                    </td>
-                                                    <td></td>
-                                                </tr>
-                                                @if ($order['items']->isEmpty())
-                                                    <tr class="subtable-row d-none" data-kt-table-widget-4="subtable">
-                                                        <td colspan="7" class="text-center text-muted">No cart items for this user.</td>
-                                                    </tr>
-                                                @else
-                                                    @foreach ($order['items'] as $item)
-                                                        <tr class="subtable-row d-none" data-kt-table-widget-4="subtable">
-                                                            <td colspan="2">
-                                                                <div class="d-flex align-items-center gap-3">
-                                                                    <a href="#" class="symbol symbol-50px bg-secondary bg-opacity-25 rounded">
-                                                                        <img src="{{ $item['image'] }}" alt="{{ $item['name'] }}" />
-                                                                    </a>
-                                                                    <div class="d-flex flex-column text-muted">
-                                                                        <a href="#" class="text-gray-800 text-hover-primary fw-bold">{{ $item['name'] }}</a>
-                                                                        <div class="fs-7">{{ $item['description'] }}</div>
-                                                                    </div>
-                                                                </div>
-                                                            </td>
-                                                            <td class="text-end">
-                                                                <div class="text-gray-800 fs-7">Cost</div>
-                                                                <div class="text-muted fs-7 fw-bold">RM {{ number_format($item['cost'] ?? 0, 2, '.', ',') }}</div>
-                                                            </td>
-                                                            <td class="text-end">
-                                                                <div class="text-gray-800 fs-7">Qty</div>
-                                                                <div class="text-muted fs-7 fw-bold">{{ $item['quantity'] }}</div>
-                                                            </td>
-                                                            <td class="text-end">
-                                                                <div class="text-gray-800 fs-7">Total</div>
-                                                                <div class="text-muted fs-7 fw-bold">RM {{ number_format($item['total'] ?? 0, 2, '.', ',') }}</div>
-                                                            </td>
-                                                            <td class="text-end">
-                                                                <div class="text-gray-800 fs-7 me-3">On hand</div>
-                                                                <div class="text-muted fs-7 fw-bold">{{ $item['stock'] }}</div>
-                                                            </td>
-                                                            <td></td>
-                                                        </tr>
-                                                    @endforeach
-                                                @endif
-                                            @endforeach
-                                        </tbody>
-                                    </table>
-                                    <!--begin::Pagination-->
-                                    <div class="d-flex justify-content-end mt-5">
-                                        {{ $productOrders->links() }}
-                                    </div>
-                                    <!--end::Pagination-->
-                                </div>
-                            </div>
-                            <!--end::Table Widget 4-->
-                        </div>
-                        <!--end::Col-->
-                    </div>
-                    <!--end::Row-->
-                </div>
-                <!--end::Content container-->
-            </div>
-            <!--end::Content-->
         </div>
-        <!--end::Main-->
+    </div>
+</div>
+@endif
 
-    <!--begin::Chart.js CDN-->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-    <!--end::Chart.js CDN-->
+{{-- KPI cards --}}
+<div class="row g-3 mb-4">
+    <div class="col-xl-3 col-sm-6">@include('layouts.partials.stat', ['label' => 'Revenue (paid)', 'value' => money($c['revenue']), 'icon' => 'ri-money-dollar-circle-line', 'accent' => 'green', 'change' => $ch['revenue']])</div>
+    <div class="col-xl-3 col-sm-6">@include('layouts.partials.stat', ['label' => 'Orders placed', 'value' => number_format($c['orders']), 'icon' => 'ri-shopping-bag-3-line', 'accent' => 'sky', 'change' => $ch['orders'], 'href' => route('orders.index')])</div>
+    <div class="col-xl-3 col-sm-6">@include('layouts.partials.stat', ['label' => 'Average order value', 'value' => money($c['aov']), 'icon' => 'ri-scales-3-line', 'accent' => 'violet', 'change' => $ch['aov']])</div>
+    <div class="col-xl-3 col-sm-6">@include('layouts.partials.stat', ['label' => 'New customers', 'value' => number_format($c['customers']), 'icon' => 'ri-user-add-line', 'accent' => 'amber', 'change' => $ch['customers'], 'href' => route('shop-customers.index')])</div>
+</div>
 
-    <!--begin::Chart Initialization-->
-    <script>
-        // Function to format numbers in Malaysian style (e.g., 1,234.56)
-        function formatMYR(value) {
-            return Number(value).toFixed(2).replace(/\d(?=(\d{3})+\.)/g, '&,');
-        }
+<div class="row g-3">
+    {{-- Revenue chart --}}
+    <div class="col-xl-8">
+        <div class="cb-card h-100 mb-0">
+            <div class="cb-card-header">
+                <h5><i class="ri-line-chart-line"></i> Revenue &amp; orders</h5>
+                <div class="d-flex gap-3 small text-muted">
+                    <span><b class="text-body">{{ number_format($c['paid_orders']) }}</b> paid orders</span>
+                    <span><b class="text-body">{{ number_format($c['items']) }}</b> items sold</span>
+                    @if($profit !== null)<span>Gross profit <b class="text-success">{{ money($profit) }}</b></span>@endif
+                </div>
+            </div>
+            <div class="cb-card-body">
+                <div id="revenueChart" class="chart-box"></div>
+            </div>
+        </div>
+    </div>
 
-        document.addEventListener('DOMContentLoaded', function () {
-            // Category Sales Chart (kt_card_widget_4_chart)
-            const ctx4 = document.getElementById('kt_card_widget_4_chart').getContext('2d');
-            new Chart(ctx4, {
-                type: 'pie',
-                data: {
-                    labels: @json(array_keys($categorySales)),
-                    datasets: [{
-                        data: @json(array_values($categorySales)),
-                        backgroundColor: ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF'],
-                        hoverOffset: 20
-                    }]
-                },
-                options: {
-                    plugins: {
-                        legend: {
-                            display: false
-                        },
-                        tooltip: {
-                            callbacks: {
-                                label: function (context) {
-                                    return `${context.label}: RM ${formatMYR(context.raw)}`;
-                                }
-                            }
-                        }
-                    },
-                    responsive: true,
-                    maintainAspectRatio: false
-                }
-            });
+    {{-- Category donut --}}
+    <div class="col-xl-4">
+        <div class="cb-card h-100 mb-0">
+            <div class="cb-card-header"><h5><i class="ri-pie-chart-2-line"></i> Sales by category</h5></div>
+            <div class="cb-card-body">
+                @if(count($categories['values']))
+                    <div id="categoryChart" style="min-height:300px"></div>
+                @else
+                    @include('layouts.partials.empty', ['icon' => 'ri-pie-chart-2-line', 'title' => 'No paid sales yet', 'text' => 'Category share appears once orders are paid.'])
+                @endif
+            </div>
+        </div>
+    </div>
 
-            // Daily Sales Chart (kt_card_widget_6_chart)
-            const ctx6 = document.getElementById('kt_card_widget_6_chart').getContext('2d');
-            new Chart(ctx6, {
-                type: 'line',
-                data: {
-                    labels: @json(array_keys($dailySales)),
-                    datasets: [{
-                        label: 'Daily Sales',
-                        data: @json(array_values($dailySales)),
-                        borderColor: '#36A2EB',
-                        backgroundColor: 'rgba(54, 162, 235, 0.2)',
-                        fill: true,
-                        tension: 0.4
-                    }]
-                },
-                options: {
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            title: {
-                                display: true,
-                                text: 'Sales (RM)'
-                            },
-                            ticks: {
-                                callback: function (value) {
-                                    return 'RM ' + formatMYR(value);
-                                }
-                            }
-                        },
-                        x: {
-                            title: {
-                                display: true,
-                                text: 'Date'
-                            }
-                        }
-                    },
-                    plugins: {
-                        legend: {
-                            display: true,
-                            position: 'top'
-                        },
-                        tooltip: {
-                            callbacks: {
-                                label: function (context) {
-                                    return `RM ${formatMYR(context.raw)}`;
-                                }
-                            }
-                        }
-                    },
-                    responsive: true,
-                    maintainAspectRatio: false
-                }
-            });
+    {{-- Recent orders --}}
+    <div class="col-xl-8">
+        <div class="cb-card mb-0">
+            <div class="cb-card-header">
+                <h5><i class="ri-shopping-bag-3-line"></i> Recent orders</h5>
+                <a href="{{ route('orders.index') }}" class="action-btn btn-open">View all <i class="ri-arrow-right-line"></i></a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover table-nowrap align-middle mb-0">
+                    <thead class="table-light"><tr><th>Order</th><th>Customer</th><th>Items</th><th>Total</th><th>Payment</th><th>Status</th><th>Date</th></tr></thead>
+                    <tbody>
+                    @forelse($recentOrders as $o)
+                        <tr onclick="location.href='{{ route('orders.show', $o) }}'" style="cursor:pointer">
+                            <td><a href="{{ route('orders.show', $o) }}" class="fw-semibold">{{ $o->reference }}</a></td>
+                            <td><div class="fw-medium">{{ $o->customer_name }}</div><div class="text-muted small">{{ $o->customer_email }}</div></td>
+                            <td>{{ $o->items_count }}</td>
+                            <td class="money fw-semibold">{{ money($o->total) }}</td>
+                            <td>@include('layouts.partials.status-pill', ['color' => $o->payment_status_color, 'label' => $o->payment_status_label])<div class="text-muted small mt-1">{{ $o->payment_method_label }}</div></td>
+                            <td>@include('layouts.partials.status-pill', ['color' => $o->status_color, 'label' => $o->status_label])</td>
+                            <td class="text-muted small">{{ $o->created_at->format('d M, H:i') }}<div>{{ $o->created_at->diffForHumans() }}</div></td>
+                        </tr>
+                    @empty
+                        <tr data-empty><td colspan="7">@include('layouts.partials.empty', ['icon' => 'ri-shopping-bag-3-line', 'title' => 'No orders yet', 'text' => 'Orders from your shop will show up here.'])</td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
 
-            // Sales This Month Chart (kt_charts_widget_3)
-            const ctx3 = document.getElementById('kt_charts_widget_3').getContext('2d');
-            new Chart(ctx3, {
-                type: 'bar',
-                data: {
-                    labels: @json(array_keys($categorySales)),
-                    datasets: [{
-                        label: 'Sales by Category',
-                        data: @json(array_values($categorySales)),
-                        backgroundColor: ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF'],
-                        borderColor: ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF'],
-                        borderWidth: 1
-                    }]
-                },
-                options: {
-                    scales: {
-                        y: {
-                            beginAtZero: true,
-                            title: {
-                                display: true,
-                                text: 'Sales (RM)'
-                            },
-                            ticks: {
-                                callback: function (value) {
-                                    return 'RM ' + formatMYR(value);
-                                }
-                            }
-                        },
-                        x: {
-                            title: {
-                                display: true,
-                                text: 'Category'
-                            }
-                        }
-                    },
-                    plugins: {
-                        legend: {
-                            display: true,
-                            position: 'top'
-                        },
-                        tooltip: {
-                            callbacks: {
-                                label: function (context) {
-                                    return `${context.label}: RM ${formatMYR(context.raw)}`;
-                                }
-                            }
-                        }
-                    },
-                    responsive: true,
-                    maintainAspectRatio: false
-                }
-            });
-        });
-    </script>
-    <!--end::Chart Initialization-->
+    {{-- Order status + payment methods --}}
+    <div class="col-xl-4">
+        <div class="cb-card mb-3">
+            <div class="cb-card-header"><h5><i class="ri-donut-chart-line"></i> Order status</h5><span class="text-muted small">{{ $label }}</span></div>
+            <div class="cb-card-body">
+                @php $statusTotal = max(1, $statusBreakdown->sum()); @endphp
+                @forelse(\App\Models\Order::STATUSES as $key => $meta)
+                    @continue(!isset($statusBreakdown[$key]))
+                    <div class="mb-3">
+                        <div class="d-flex justify-content-between small mb-1">
+                            <span class="fw-medium">{{ $meta['label'] }}</span>
+                            <span class="text-muted">{{ $statusBreakdown[$key] }} · {{ round($statusBreakdown[$key] / $statusTotal * 100) }}%</span>
+                        </div>
+                        <div class="progress" style="height:7px"><div class="progress-bar bg-{{ $meta['color'] }}" style="width: {{ $statusBreakdown[$key] / $statusTotal * 100 }}%"></div></div>
+                    </div>
+                @empty
+                @endforelse
+                @if($statusBreakdown->isEmpty())<p class="text-muted small mb-0">No orders in this period.</p>@endif
+            </div>
+        </div>
+        <div class="cb-card mb-0">
+            <div class="cb-card-header"><h5><i class="ri-bank-card-line"></i> Revenue by payment method</h5></div>
+            <div class="cb-card-body">
+                @forelse($byMethod as $m)
+                    <div class="kv"><span>{{ \App\Models\Order::PAYMENT_METHODS[$m->payment_method] ?? ucfirst($m->payment_method ?? 'Unknown') }} <small class="text-muted">({{ $m->orders }})</small></span><span class="fw-semibold money">{{ money($m->revenue) }}</span></div>
+                @empty
+                    <p class="text-muted small mb-0">No paid orders in this period.</p>
+                @endforelse
+            </div>
+        </div>
+    </div>
+
+    {{-- Top products --}}
+    <div class="col-xl-6">
+        <div class="cb-card mb-0 h-100">
+            <div class="cb-card-header"><h5><i class="ri-fire-line"></i> Best sellers</h5><a href="{{ route('sales.index', ['range' => $currentRange]) }}" class="action-btn btn-open">Sales report</a></div>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead class="table-light"><tr><th>Product</th><th class="text-end">Sold</th><th class="text-end">Revenue</th><th class="text-end">Stock</th></tr></thead>
+                    <tbody>
+                    @forelse($topProducts as $p)
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center gap-2">
+                                    <img src="{{ product_image($p->product->thumbnail ?? null) }}" class="thumb-sm" alt="">
+                                    <a href="{{ $p->product ? route('product.edit', $p->product_id) : '#' }}" class="fw-medium text-body text-truncate" style="max-width:220px">{{ $p->product->name ?? $p->product_name ?? 'Deleted product' }}</a>
+                                </div>
+                            </td>
+                            <td class="text-end">{{ (int) $p->qty }}</td>
+                            <td class="text-end money fw-semibold">{{ money($p->revenue) }}</td>
+                            <td class="text-end">@if($p->product)<span class="badge {{ $p->product->stock > 0 ? 'bg-light text-body' : 'bg-danger-subtle text-danger' }}">{{ $p->product->stock }}</span>@endif</td>
+                        </tr>
+                    @empty
+                        <tr data-empty><td colspan="4" class="text-center text-muted py-4">No paid sales in this period.</td></tr>
+                    @endforelse
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    {{-- Low stock + new customers --}}
+    <div class="col-xl-3 col-md-6">
+        <div class="cb-card mb-0 h-100">
+            <div class="cb-card-header"><h5><i class="ri-error-warning-line"></i> Low stock</h5><a href="{{ route('product.index', ['stock' => 'low']) }}" class="small">All</a></div>
+            <div class="cb-card-body">
+                @forelse($lowStock as $p)
+                    <div class="d-flex align-items-center gap-2 mb-3">
+                        <img src="{{ product_image($p->thumbnail) }}" class="thumb-sm" alt="">
+                        <div class="min-w-0 flex-grow-1"><a href="{{ route('product.edit', $p->id) }}" class="d-block text-body fw-medium text-truncate">{{ $p->name }}</a><small class="text-muted">Alert at {{ $p->stock_alert }}</small></div>
+                        <span class="badge {{ $p->stock <= 0 ? 'bg-danger' : 'bg-warning' }}">{{ $p->stock }}</span>
+                    </div>
+                @empty
+                    <p class="text-muted small mb-0"><i class="ri-checkbox-circle-line text-success"></i> All products are well stocked.</p>
+                @endforelse
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-3 col-md-6">
+        <div class="cb-card mb-0 h-100">
+            <div class="cb-card-header"><h5><i class="ri-user-heart-line"></i> New customers</h5><a href="{{ route('shop-customers.index') }}" class="small">All</a></div>
+            <div class="cb-card-body">
+                @forelse($newCustomers as $u)
+                    <a href="{{ route('shop-customers.show', $u) }}" class="d-flex align-items-center gap-2 mb-3 text-body">
+                        @if($u->avatar_url)<img src="{{ $u->avatar_url }}" class="rounded-circle" width="36" height="36" alt="">
+                        @else<span class="avatar-xs"><span class="avatar-title rounded-circle bg-primary-subtle text-primary fw-semibold">{{ $u->initials }}</span></span>@endif
+                        <div class="min-w-0"><div class="fw-medium text-truncate">{{ $u->name }}</div><small class="text-muted">{{ $u->created_at->diffForHumans() }}</small></div>
+                        @if($u->google_id)<i class="ri-google-fill text-danger ms-auto" title="Signed up with Google"></i>@endif
+                    </a>
+                @empty
+                    <p class="text-muted small mb-0">No customers yet.</p>
+                @endforelse
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
+
+@push('scripts')
+<script src="{{ asset('admin-theme/libs/apexcharts/apexcharts.min.js') }}"></script>
+<script>
+(function () {
+    var cur = @json(\App\Support\Store::symbol());
+    var fmt = function (v) { return cur + Number(v || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 }); };
+    var series = @json($series);
+    var dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+
+    new ApexCharts(document.querySelector('#revenueChart'), {
+        chart: { height: 320, type: 'line', toolbar: { show: false }, fontFamily: 'inherit', foreColor: dark ? '#94a3b8' : '#64748b' },
+        series: [
+            { name: 'Revenue', type: 'area', data: series.revenue },
+            { name: 'Orders', type: 'column', data: series.orders }
+        ],
+        stroke: { width: [3, 0], curve: 'smooth' },
+        fill: { type: ['gradient', 'solid'], gradient: { shadeIntensity: 1, opacityFrom: .35, opacityTo: .02 } },
+        plotOptions: { bar: { columnWidth: '38%', borderRadius: 4 } },
+        colors: ['#0d9488', '#93c5fd'],
+        labels: series.labels,
+        dataLabels: { enabled: false },
+        grid: { borderColor: dark ? '#2b3446' : '#eef2f7', strokeDashArray: 4 },
+        xaxis: { tickAmount: Math.min(series.labels.length, 12), labels: { rotate: 0, hideOverlappingLabels: true } },
+        yaxis: [
+            { title: { text: 'Revenue' }, labels: { formatter: function (v) { return fmt(v); } } },
+            { opposite: true, title: { text: 'Orders' }, labels: { formatter: function (v) { return Math.round(v); } } }
+        ],
+        tooltip: { shared: true, intersect: false, y: [{ formatter: fmt }, { formatter: function (v) { return v + ' orders'; } }] },
+        legend: { position: 'top', horizontalAlign: 'right' }
+    }).render();
+
+    var cat = @json($categories);
+    var el = document.querySelector('#categoryChart');
+    if (el && cat.values.length) {
+        new ApexCharts(el, {
+            chart: { type: 'donut', height: 300, fontFamily: 'inherit', foreColor: dark ? '#94a3b8' : '#64748b' },
+            series: cat.values, labels: cat.labels,
+            colors: ['#0d9488', '#0ea5e9', '#7c3aed', '#f59e0b', '#f43f5e', '#22c55e', '#1e4a7e', '#64748b'],
+            legend: { position: 'bottom' },
+            dataLabels: { enabled: false },
+            plotOptions: { pie: { donut: { size: '70%', labels: { show: true, total: { show: true, label: 'Total', formatter: function (w) { return fmt(w.globals.seriesTotals.reduce(function (a, b) { return a + b; }, 0)); } } } } } },
+            tooltip: { y: { formatter: fmt } },
+            stroke: { width: 2, colors: [dark ? '#1e2432' : '#fff'] }
+        }).render();
+    }
+})();
+</script>
+@endpush

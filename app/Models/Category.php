@@ -21,8 +21,24 @@ class Category extends Model
         'meta_tag_keywords',
         'publishingDate',
         'parent_id',
-        'is_featured'
+        'is_featured',
+        'slug',
     ];
+
+    protected static function booted(): void
+    {
+        static::saving(function (Category $category) {
+            if (empty($category->slug) || $category->isDirty('name')) {
+                $base = \Illuminate\Support\Str::slug($category->name) ?: 'category';
+                $slug = $base;
+                $i = 2;
+                while (static::where('slug', $slug)->when($category->exists, fn ($q) => $q->where('id', '!=', $category->id))->exists()) {
+                    $slug = $base . '-' . $i++;
+                }
+                $category->slug = $slug;
+            }
+        });
+    }
 
      /**
      * Get the parent category (if this is a subcategory).
@@ -70,6 +86,16 @@ class Category extends Model
     public function cover()
     {
         return $this->belongsTo(Upload::class, 'cover_id');
+    }
+
+    /** Public URL of the cover image (uploads may be stored with or without the "storage/" prefix). */
+    public function getImageUrlAttribute(): string
+    {
+        $path = $this->cover->path ?? null;
+        if ($path && !str_starts_with($path, 'storage/') && !preg_match('#^https?://#', $path)) {
+            $path = 'storage/' . ltrim($path, '/');
+        }
+        return product_image($path);
     }
 
     // Add featured scope

@@ -2,127 +2,71 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\Variation;
 use App\Models\VariantValue;
+use App\Models\Variation;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class VariantController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
     public function index()
     {
-        $variations = Variation::with('values')->get();
-
+        $variations = Variation::with('values')->orderBy('name')->get();
         return view('variant.index', compact('variations'));
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
-    {
+    public function create() { return redirect()->route('variant.index'); }
+    public function edit(string $id) { return redirect()->route('variant.index'); }
+    public function show(string $id) { return redirect()->route('variant.index'); }
 
-        return view('variant.add');
+    /** Values arrive as a comma-separated string ("S, M, L") or an array. */
+    private function values(Request $request): array
+    {
+        $raw = $request->input('values', []);
+        if (is_string($raw)) {
+            $raw = explode(',', $raw);
+        }
+        return collect($raw)->map(fn ($v) => trim((string) $v))->filter()->unique()->values()->all();
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
     public function store(Request $request)
     {
-
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'values' => 'nullable|array', // Values can be optional
-            'values.*' => 'required|string|max:255', // Each value must be a string
-        ]);
-
-        // Create the variation
-        $variation = Variation::create(['name' => $validated['name']]);
-
-        // Add the variant values
-        if (isset($validated['values']) && is_array($validated['values'])) {
-            foreach ($validated['values'] as $value) {
-                VariantValue::create([
-                    'variant_id' => $variation->id,
-                    'value' => $value,
-                ]);
+        $request->validate(['name' => 'required|string|max:255']);
+        DB::transaction(function () use ($request) {
+            $variation = Variation::create(['name' => $request->name]);
+            foreach ($this->values($request) as $value) {
+                VariantValue::create(['variant_id' => $variation->id, 'value' => $value]);
             }
-        }
-
-        return redirect()->back()->with('success', 'Variation and values  created successfully!');
+        });
+        return back()->with('success', 'Variant created.');
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
-    {
-        //
-    }
-
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
-    {
-        $variation = Variation::with('values')->findOrFail($id); // Fetch the variation with its values
-        return view('variant.edit', compact('variation'));
-    }
-
-    /**
-     * Update the specified resource in storage.
-     */
     public function update(Request $request, string $id)
     {
-        $validated = $request->validate([
-            'name' => 'required|string|max:255',
-            'values' => 'nullable|array', // Values can be optional
-            'values.*' => 'required|string|max:255', // Each value must be a string
-        ]);
-
-        // Update variation name
+        $request->validate(['name' => 'required|string|max:255']);
         $variation = Variation::with('values')->findOrFail($id);
-        $variation->update(['name' => $validated['name']]);
-
-        // Sync variant values
-        $existingValues = $variation->values->pluck('value')->toArray();
-        $newValues = $validated['values'] ?? [];
-
-        // Add new values
-        foreach (array_diff($newValues, $existingValues) as $value) {
-            VariantValue::create([
-                'variant_id' => $variation->id,
-                'value' => $value,
-            ]);
-        }
-
-        // Delete removed values
-        foreach (array_diff($existingValues, $newValues) as $value) {
-            VariantValue::where('variant_id', $variation->id)->where('value', $value)->delete();
-        }
-
-        return redirect()->back()->with('success', 'Variation and values  updated successfully!');
+        DB::transaction(function () use ($request, $variation) {
+            $variation->update(['name' => $request->name]);
+            $existing = $variation->values->pluck('value')->all();
+            $new = $this->values($request);
+            foreach (array_diff($new, $existing) as $value) {
+                VariantValue::create(['variant_id' => $variation->id, 'value' => $value]);
+            }
+            VariantValue::where('variant_id', $variation->id)->whereIn('value', array_diff($existing, $new))->delete();
+        });
+        return back()->with('success', 'Variant updated.');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroy(string $id)
     {
-        $variation = Variation::with('values')->findOrFail($id);
-        $variation->delete();
-
-
+        $variation = Variation::find($id);
         if (!$variation) {
-            return response()->json(['success' => false, 'message' => 'Variation not found.']);
+            return response()->json(['success' => false, 'message' => 'Variant not found.'], 404);
         }
-
-
-        $variation->delete();
-
-        return response()->json(['success' => true, 'message' => 'Variation deleted successfully.']);
+        DB::transaction(function () use ($variation) {
+            VariantValue::where('variant_id', $variation->id)->delete();
+            $variation->delete();
+        });
+        return response()->json(['success' => true, 'message' => 'Variant deleted.']);
     }
 }

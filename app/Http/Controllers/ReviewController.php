@@ -2,92 +2,36 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Product;
 use App\Models\Review;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Auth;
-use App\Models\Product;
 
 class ReviewController extends Controller
 {
-    /**
-     * Display a listing of the reviews for a specific product.
-     */
-    public function index($productId)
-    {
-        $product = Product::findOrFail($productId);
-        $reviews = $product->reviews()->with('user')->latest()->get();
-
-        return view('reviews.index', compact('product', 'reviews'));
-    }
-
-    /**
-     * Show the form for creating a new review.
-     */
-    public function create($productId)
-    {
-        $product = Product::findOrFail($productId);
-        return view('reviews.create', compact('product'));
-    }
-
-    /**
-     * Store a newly created review in storage.
-     */
+    /** One review per customer per product; posting again updates it. */
     public function store(Request $request, $productId)
     {
-
-
-        $validatedData = $request->validate([
-            'rating' => 'required|integer|min:1|max:5',
-            'comment' => 'nullable|string|max:500',
+        $product = Product::findOrFail($productId);
+        $data = $request->validate([
+            'rating'  => 'required|integer|min:1|max:5',
+            'comment' => 'nullable|string|max:1000',
         ]);
-
-        $review = new Review();
-        $review->user_id = Auth::id();
-        $review->product_id = $productId;
-        $review->rating = $request->rating;
-        $review->comment = $request->comment;
-        $review->save();
-
-        return redirect()->route('shop.show', $productId)->with('success', 'Review added successfully.');
+        Review::updateOrCreate(['user_id' => $request->user()->id, 'product_id' => $product->id], $data);
+        return redirect()->to(route('shop.show', $product) . '#reviews')->with('success', 'Thanks for your review!');
     }
 
-    /**
-     * Show the form for editing a review.
-     */
-    public function edit($id)
-    {
-        $review = Review::where('id', $id)->where('user_id', Auth::id())->firstOrFail();
-        return view('reviews.edit', compact('review'));
-    }
-
-    /**
-     * Update the specified review in storage.
-     */
     public function update(Request $request, $id)
     {
-        $review = Review::where('id', $id)->where('user_id', Auth::id())->firstOrFail();
-
-        $request->validate([
-            'rating' => 'required|integer|min:1|max:5',
-            'comment' => 'nullable|string|max:500',
-        ]);
-
-        $review->update([
-            'rating' => $request->rating,
-            'comment' => $request->comment,
-        ]);
-
-        return redirect()->route('products.show', $review->product_id)->with('success', 'Review updated successfully.');
+        $review = Review::where('id', $id)->where('user_id', $request->user()->id)->firstOrFail();
+        $review->update($request->validate(['rating' => 'required|integer|min:1|max:5', 'comment' => 'nullable|string|max:1000']));
+        return redirect()->to(route('shop.show', $review->product_id) . '#reviews')->with('success', 'Review updated.');
     }
 
-    /**
-     * Remove the specified review from storage.
-     */
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        $review = Review::where('id', $id)->where('user_id', Auth::id())->firstOrFail();
+        $review = Review::where('id', $id)->where('user_id', $request->user()->id)->firstOrFail();
+        $productId = $review->product_id;
         $review->delete();
-
-        return redirect()->route('products.show', $review->product_id)->with('success', 'Review deleted successfully.');
+        return redirect()->to(route('shop.show', $productId) . '#reviews')->with('success', 'Review deleted.');
     }
 }

@@ -1,592 +1,159 @@
 @extends('layouts.master')
+@section('title', 'Point of sale')
+
+@push('styles')
+<style>
+    .pos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; max-height: calc(100vh - 330px); overflow: auto; padding: 2px; }
+    .pos-item { border: 1px solid var(--cb-border); border-radius: 12px; background: var(--cb-surface); padding: 8px; text-align: left; cursor: pointer; transition: transform .12s, box-shadow .12s, border-color .12s; }
+    .pos-item:hover { transform: translateY(-2px); box-shadow: var(--cb-shadow-hover); border-color: var(--cb-teal); }
+    .pos-item img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 9px; background: var(--cb-surface-2); }
+    .pos-item .n { font-size: 12.5px; font-weight: 600; margin-top: 6px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+    .pos-cart { max-height: calc(100vh - 520px); min-height: 120px; overflow: auto; }
+    .pos-line { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px dashed var(--cb-border); }
+    .pos-line .qty { width: 64px; }
+</style>
+@endpush
+
 @section('content')
+@include('layouts.partials.hero', [
+    'title' => 'Point of sale', 'icon' => 'ri-store-3-line',
+    'subtitle' => 'Ring up in-store sales. Stock updates instantly and the sale counts in your reports.',
+    'pills' => ['<i class="ri-calendar-check-line"></i> Today: ' . $todayStats['count'] . ' sales · ' . money($todayStats['total'])],
+])
 
-             <!--begin::Main-->
-             <div class="app-main flex-column flex-row-fluid" id="kt_app_main">
-                <!--begin::Content wrapper-->
-                <div class="d-flex flex-column flex-column-fluid">
-
-<!--begin::Toolbar-->
-<div id="kt_app_toolbar" class="app-toolbar  py-3 py-lg-6 "
-
-         >
-
-            <!--begin::Toolbar container-->
-        <div id="kt_app_toolbar_container" class="app-container  container-xxl d-flex flex-stack ">
-
-
-
-<!--begin::Page title-->
-<div  class="page-title d-flex flex-column justify-content-center flex-wrap me-3 ">
-    <!--begin::Title-->
-    <h1 class="page-heading d-flex text-dark fw-bold fs-3 flex-column justify-content-center my-0">
-        Pos
-            </h1>
-    <!--end::Title-->
-
-
-        <!--begin::Breadcrumb-->
-        <ul class="breadcrumb breadcrumb-separatorless fw-semibold fs-7 my-0 pt-1">
-                            <!--begin::Item-->
-                                    <li class="breadcrumb-item text-muted">
-                                                    <a href="../../../index.html" class="text-muted text-hover-primary">
-                                Home                            </a>
-                                            </li>
-                                <!--end::Item-->
-                                    <!--begin::Item-->
-                    <li class="breadcrumb-item">
-                        <span class="bullet bg-gray-400 w-5px h-2px"></span>
-                    </li>
-                    <!--end::Item-->
-
-                            <!--begin::Item-->
-                                    <li class="breadcrumb-item text-muted">
-                                                   Inventory
-                                                    </li>
-                                <!--end::Item-->
-                                    <!--begin::Item-->
-                    <li class="breadcrumb-item">
-                        <span class="bullet bg-gray-400 w-5px h-2px"></span>
-                    </li>
-                    <!--end::Item-->
-
-                            <!--begin::Item-->
-                                    <li class="breadcrumb-item text-muted">
-                                                    Sales                                            </li>
-                                <!--end::Item-->
-
-                    </ul>
-        <!--end::Breadcrumb-->
-    </div>
-<!--end::Page title-->
-
-        </div>
-        <!--end::Toolbar container-->
-    </div>
-<!--end::Toolbar-->
-
-<!--begin::Content-->
-<div id="kt_app_content" class="app-content  flex-column-fluid " >
-
-
-        <!--begin::Content container-->
-        <div id="kt_app_content_container" class="app-container ">
-            <!--begin::Form-->
- <div id="kt_ecommerce_edit_order_form" class="form d-flex flex-column flex-lg-row" data-kt-redirect="listing.html">
-
-
-       <!--begin::Aside column-->
-       <div class="w-100 flex-lg-row-auto w-lg-800px mb-7 me-7 me-lg-10">
-
-
-
-
-             <!--begin::Order details-->
-             <div class="card card-flush py-4">
-
-                <!--begin::Card body-->
-                <div class="card-body pt-0">
-                    <div class="d-flex flex-column gap-10">
-
-
-                        <!--begin::Separator-->
-                        <div class="separator"></div>
-                        <!--end::Separator-->
-
-                        <input
-                        autocomplete="off"
-                        type="text"
-                        id="searchInput"
-                        placeholder="Search or enter to show products"
-
-                        class="form-control mb-3 form-control-lg w-300"
-                        style="font-size: 1.25rem; padding: 15px; width: 100%;"
-                        data-kt_ecommerce_edit_order_product_table-ajax-filter="search"
-                         >
-
-
-
-
-
-                    <div id="productTableContainer" class="table-dropdown hidden">
-                        <!--begin::Table-->
-                        <table class="table align-middle table-row-dashed fs-6 gy-5" id="kt_ecommerce_edit_order_product_table-ajax">
-                          <thead>
-                              <tr class="text-start text-gray-400 fw-bold fs-7 text-uppercase gs-0">
-                                  <th class="w-25px pe-2"></th>
-                                  <th class="min-w-200px">Product Details</th>
-                                  <th class="min-w-100px text-end pe-5">QANTITY</th>
-                                  <th class="min-w-100px text-end pe-5"> CATEGORY</th>
-                                  <th>Status</th>
-                                  <th>Discount</th> <!-- Ensure you have 5 columns here -->
-
-                              </tr>
-                          </thead>
-                          <tbody class="fw-semibold text-gray-600" >
-
-
-                          </tbody>
-                      </table>
-                      <!--end::Table-->
-                  </div>
-
-
-
-                        <!--begin::Table-->
-                        <table class="table align-middle table-row-dashed fs-6 gy-5" id="kt_ecommerce_edit_order_product_table" >
-                                    <thead>
-                                        <tr class="text-start text-gray-400 fw-bold fs-7 text-uppercase gs-0">
-                                            <th class="w-25px pe-2"></th>
-                                            <th class="min-w-200px">Product Details</th>
-                                            <th class="min-w-100px text-end pe-5">QANTITY</th>
-                                            <th class="min-w-100px text-end pe-5"> SUB-TOTAL</th>
-                                            <th class="min-w-100px text-end pe-5">Actions</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="fw-semibold text-gray-600" id="itemSelectedTable">
-
-
-
-                                    </tbody>
-                        </table>
-                        <!--end::Table-->
-
-
-
-                    </div>
-                </div>
-                <!--end::Card header-->
+<div class="row g-3">
+    <div class="col-xl-8">
+        <div class="cb-card mb-0">
+            <div class="cb-toolbar">
+                <div class="cb-search"><i class="ri-search-line"></i><input type="search" id="posSearch" placeholder="Search name or SKU — or scan a barcode" autofocus></div>
+                <select id="posCat" class="cb-select"><option value="">All categories</option>@foreach($categories as $c)<option value="{{ $c->id }}">{{ $c->name }}</option>@endforeach</select>
             </div>
-            <!--end::Order details-->
-
-
-
-    </div>
-    <!--end::Aside column-->
-
-
-
-
-
-        <!--begin::Main column-->
-        <div class="d-flex flex-column flex-lg-row-fluid gap-4 gap-lg-10">
-
-
-
-           <!--begin::Pos order-->
-           <div class="card card-flush bg-body " id="kt_pos_form">
-
-
-            <div class="card-header pt-5">
-
-                 <!--begin::Header-->
-            <h6 class="card-title fw-bold text-gray-800 ">Choose Customer</h6>
-            <!--begin::Separator-->
-            <div class="separator"></div>
-            <!--end::Separator-->
-            <!--begin::Select2-->
-            <select name="status" class="form-select mb-2" data-control="select2" data-placeholder="Select an option" id="kt_ecommerce_add_product_status_select">
-                <option></option>
-                <option value="published" selected>Walk in Customer</option>
-            </select>
-            <!--end::Select2-->
-                <h3 class="card-title fw-bold text-gray-800 fs-2qx">Current Order</h3>
-
-                <!--begin::Toolbar-->
-                <div class="card-toolbar">
-                    <button  class="btn btn-light-primary fs-4 fw-bold py-4">Clear All</button>
+            <div class="cb-card-body">
+                <div class="pos-grid" id="posGrid">
+                    @forelse($products as $p)
+                        <button type="button" class="pos-item" data-id="{{ $p->id }}" data-name="{{ $p->name }}" data-price="{{ $p->price }}" data-stock="{{ $p->stock }}" data-search="{{ strtolower($p->name . ' ' . $p->sku . ' ' . $p->barcode) }}" data-cats=",{{ $p->categories->pluck('id')->implode(',') }},">
+                            <img src="{{ $p->image_url }}" alt="" loading="lazy">
+                            <div class="n">{{ $p->name }}</div>
+                            <div class="d-flex justify-content-between align-items-center mt-1"><span class="fw-bold small">{{ money($p->price) }}</span><span class="badge bg-light text-body">{{ $p->stock }}</span></div>
+                        </button>
+                    @empty
+                        <div class="text-muted">No products in stock.</div>
+                    @endforelse
                 </div>
-                <!--end::Toolbar-->
-            </div>
-            <!--end::Header-->
-
-            <!--begin::Body-->
-            <div class="card-body pt-0">
-                <!--begin::Table container-->
-                <div class="table-responsive mb-8">
-                    <!--begin::Table-->
-                    <table class="table align-middle gs-0 gy-4 my-0">
-                        <!--begin::Table head-->
-                        <thead>
-                            <tr>
-                                <th class="min-w-175px"></th>
-                                <th class="w-125px"></th>
-                                <th class="w-60px"></th>
-                            </tr>
-                        </thead>
-                        <!--end::Table head-->
-
-
-                    </table>
-                    <!--end::Table-->
-                </div>
-                <!--end::Table container-->
-
-                <!--begin::Summary-->
-                <div class="d-flex flex-stack bg-success rounded-3 p-6 mb-11">
-                    <!--begin::Content-->
-                    <div class="fs-6 fw-bold text-white">
-                        <span class="d-block lh-1 mb-2">Subtotal</span>
-                        <span class="d-block mb-2">Discounts</span>
-                        <span class="d-block mb-9">Tax(%)</span>
-                        <span class="d-block fs-2qx lh-1">Total</span>
-                    </div>
-                    <!--end::Content-->
-
-                    <!--begin::Content-->
-                    <div class="fs-6 fw-bold text-white text-end">
-                        <span class="d-block lh-1 mb-2" data-kt-pos-element="total">₦0.00</span>
-                        <span class="d-block mb-2" data-kt-pos-element="discount">-₦0.00</span>
-                        <span class="d-block mb-9" data-kt-pos-element="tax">₦0.00</span>
-                        <span class="d-block fs-2qx lh-1" data-kt-pos-element="grant-total">₦0.00</span>
-                    </div>
-                    <!--end::Content-->
-                </div>
-                <!--end::Summary-->
-
-                <!--begin::Payment Method-->
-                <div class="m-0">
-                    <!--begin::Title-->
-                    <h1 class="fw-bold text-gray-800 mb-5">Payment Method</h1>
-                    <!--end::Title-->
-
-                    <!--begin::Radio group-->
-                    <div class="d-flex flex-equal gap-5 gap-xxl-9 px-0 mb-12" data-kt-buttons="true" data-kt-buttons-target="[data-kt-button]">
-                                            <!--begin::Radio-->
-                            <label class="btn bg-light btn-color-gray-600 btn-active-text-gray-800 border border-3 border-gray-100 border-active-primary btn-active-light-primary w-100 px-4 " data-kt-button="true">
-                                <!--begin::Input-->
-                                <input class="btn-check" type="radio" name="paymentmethod" value="cash"/>
-                                <!--end::Input-->
-
-                                <!--begin::Icon-->
-                                <i class="ki-duotone ki-dollar fs-2hx mb-2 pe-0"><span class="path1"></span><span class="path2"></span><span class="path3"></span></i>                        <!--end::Icon-->
-
-                                <!--begin::Title-->
-                                <span class="fs-7 fw-bold d-block">Cash</span>
-                                <!--end::Title-->
-                            </label>
-                            <!--end::Radio-->
-                                            <!--begin::Radio-->
-                            <label class="btn bg-light btn-color-gray-600 btn-active-text-gray-800 border border-3 border-gray-100 border-active-primary btn-active-light-primary w-100 px-4 active" data-kt-button="true">
-                                <!--begin::Input-->
-                                <input class="btn-check" type="radio" name="paymentmethod" value="card"/>
-                                <!--end::Input-->
-
-                                <!--begin::Icon-->
-                                <i class="ki-duotone ki-credit-cart fs-2hx mb-2 pe-0"><span class="path1"></span><span class="path2"></span></i>                        <!--end::Icon-->
-
-                                <!--begin::Title-->
-                                <span class="fs-7 fw-bold d-block">Card</span>
-                                <!--end::Title-->
-                            </label>
-                            <!--end::Radio-->
-                                            <!--begin::Radio-->
-                            <label class="btn bg-light btn-color-gray-600 btn-active-text-gray-800 border border-3 border-gray-100 border-active-primary btn-active-light-primary w-100 px-4 " data-kt-button="true">
-                                <!--begin::Input-->
-                                <input class="btn-check" type="radio" name="paymentmethod" value="transfer"/>
-                                <!--end::Input-->
-
-                                <!--begin::Icon-->
-                                <i class="ki-duotone ki-paypal fs-2hx mb-2 pe-0"><span class="path1"></span><span class="path2"></span></i>
-                                    <!--end::Icon-->
-
-                                <!--begin::Title-->
-                                <span class="fs-7 fw-bold d-block">E-Wallet</span>
-                                <!--end::Title-->
-                            </label>
-                            <!--end::Radio-->
-                                    </div>
-                    <!--end::Radio group-->
-
-                    <!--begin::Actions-->
-                    <button class="btn btn-primary fs-1 w-100 py-4" >Print Bills</button>
-                    <!--end::Actions-->
-
-                </div>
-                <!--end::Payment Method-->
-            </div>
-            <!--end: Card Body-->
-        </div>
-        <!--end::Pos order-->
-
-
-
-
-        </div>
-        <!--end::Main column-->
-</div>
-<!--end::Form-->
-  </div>
-        <!--end::Content container-->
-    </div>
-<!--end::Content-->
-{{--
-<!-- Modal for Quantity Input -->
-<div class="modal" id="quantityModal" tabindex="-1" aria-labelledby="quantityModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="quantityModalLabel">Enter Quantity</h5>
-
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <div class="modal-body">
-                <input type="number" id="modalQuantityInput" class="form-control" min="1" value="1" />
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                <button type="button" class="btn btn-primary" id="updateQuantityBtn">Update</button>
             </div>
         </div>
     </div>
-</div> --}}
+    <div class="col-xl-4">
+        <div class="cb-card mb-3">
+            <div class="cb-card-header"><h5><i class="ri-shopping-cart-2-line"></i> Current sale</h5><button class="btn btn-sm btn-ghost-danger" id="posClear">Clear</button></div>
+            <div class="cb-card-body">
+                <div class="pos-cart" id="posCart"><p class="text-muted small text-center my-4" id="posEmpty">Tap a product to add it.</p></div>
+                <div class="kv mt-2"><span>Subtotal</span><span class="money" id="posSub">{{ money(0) }}</span></div>
+                <div class="kv"><span>Discount</span><span><input type="number" min="0" step="0.01" id="posDiscount" class="form-control form-control-sm text-end" style="width:110px" value="0"></span></div>
+                @if(\App\Support\Store::taxRate() > 0)<div class="kv"><span>Tax ({{ \App\Support\Store::taxRate() }}%)</span><span class="money" id="posTax">{{ money(0) }}</span></div>@endif
+                <div class="kv fs-5 fw-bold"><span class="text-body">Total</span><span class="money" id="posTotal">{{ money(0) }}</span></div>
 
-
-
-<!-- Modal for Quantity Input -->
-<div class="modal" id="quantityModal" tabindex="-1" aria-labelledby="quantityModalLabel" aria-hidden="true">
-    <div class="modal-dialog">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="quantityModalLabel">Update Quantity for <span id="modalProductName"></span></h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                <div class="row g-2 mt-2">
+                    <div class="col-6"><input id="posName" class="form-control form-control-sm" placeholder="Customer name"></div>
+                    <div class="col-6"><input id="posPhone" class="form-control form-control-sm" placeholder="Phone"></div>
+                </div>
+                <div class="btn-group w-100 mt-3" role="group">
+                    <input type="radio" class="btn-check" name="posChannel" id="chCash" value="cash" checked><label class="btn btn-outline-primary" for="chCash"><i class="ri-money-dollar-box-line"></i> Cash</label>
+                    <input type="radio" class="btn-check" name="posChannel" id="chCard" value="card"><label class="btn btn-outline-primary" for="chCard"><i class="ri-bank-card-line"></i> Card</label>
+                    <input type="radio" class="btn-check" name="posChannel" id="chTransfer" value="transfer"><label class="btn btn-outline-primary" for="chTransfer"><i class="ri-exchange-funds-line"></i> Transfer</label>
+                </div>
+                <button class="btn btn-success btn-lg w-100 mt-3" id="posCharge" disabled><i class="ri-check-double-line me-1"></i> Complete sale</button>
             </div>
-            <div class="modal-body">
-                <input type="number" id="modalQuantityInput" class="form-control" min="1" value="1" />
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                <button type="button" class="btn btn-primary" id="updateQuantityBtn">Update</button>
+        </div>
+        <div class="cb-card mb-0">
+            <div class="cb-card-header"><h5><i class="ri-history-line"></i> Recent sales</h5></div>
+            <div class="cb-card-body">
+                @forelse($recent as $o)
+                    <div class="kv"><span><a href="{{ route('orders.show', $o) }}">{{ $o->order_number }}</a> · {{ $o->created_at->format('H:i') }}</span><span class="money fw-semibold">{{ money($o->total) }}</span></div>
+                @empty
+                    <p class="text-muted small mb-0">No POS sales yet.</p>
+                @endforelse
             </div>
         </div>
     </div>
 </div>
-
-
-    <!-- Print Receipt -->
-    <div class="modal fade modal-default" id="print-receipt" aria-labelledby="print-receipt" data-bs-backdrop="static" data-bs-keyboard="false">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                {{-- <div class="d-flex justify-content-end">
-                    <button type="button" class="close p-0" data-bs-dismiss="modal" aria-label="Close">
-                        <span aria-hidden="true">×</span>
-                    </button>
-                </div> --}}
-                <div class="modal-body">
-                    <div id="receiptContent">
-
-                                <div class="icon-head text-center">
-                                            <a href="javascript:void(0);">
-                                                <img src="https://dreamspos.dreamstechnologies.com/html/template/assets/img/logo.png" width="100" height="30" alt="Receipt Logo">
-                                            </a>
-                                </div>
-
-                                <div class="text-center info text-center">
-                                    <h6>Gozak Supermarket, Ondo.</h6>
-                                    <p class="mb-0">Phone Number: +1 5656665656</p>
-                                    <p class="mb-0">Email: <a href="https://dreamspos.dreamstechnologies.com/cdn-cgi/l/email-protection#f7928f969a879b92b7909a969e9bd994989a"><span class="__cf_email__" data-cfemail="cbaeb3aaa6bba7ae8baca6aaa2a7e5a8a4a6">[email&#160;protected]</span></a></p>
-                                </div>
-                                <div class="tax-invoice">
-                                    <h6 class="text-center">Invoice Receipt </h6>
-                                    <div class="row">
-                                        <div class="col-sm-12 col-md-6">
-                                            <div class="invoice-user-name"><span>Name: </span><span id="invoiceUserName">John Doe</span></div>
-                                            <div class="invoice-user-name"><span>Invoice No: </span><span id="invoiceNumber">CS132453</span></div>
-                                        </div>
-                                        <div class="col-sm-12 col-md-6">
-                                            <div class="invoice-user-name"><span>Order Id: </span><span id="orderId">#LL93784</span></div>
-                                            <div class="invoice-user-name"><span>Date: </span><span id="invoiceDate">01.07.2022</span></div>
-                                        </div>
-                                    </div>
-                                </div>
-                                <table class="table-borderless w-100 table-fit">
-                                    <thead>
-                                        <tr>
-                                            <th>#</th>
-                                            <th>Product</th>
-                                            <th>Qty</th>
-                                            <th>Price</th>
-                                            <th>Total</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody id="receiptTableBody">
-
-                                        <tr class="subtotal-row">
-                                            <td colspan="4">
-                                                <table class="table-borderless w-100 table-fit">
-                                                    <tr>
-                                                        <td>Sub Total :</td>
-                                                        <td class="text-end">$700.00</td>
-                                                    </tr>
-                                                    <tr>
-                                                        <td>Discount :</td>
-                                                        <td class="text-end">00.00</td>
-                                                    </tr>
-
-                                                    <tr>
-                                                        <td>Total Bill :</td>
-                                                        <td class="text-end">$655.00</td>
-                                                    </tr>
-
-                                                </table>
-                                            </td>
-                                        </tr>
-                                    </tbody>
-
-                                </table>
-                                <div>
-                                    <p>Order ID: <span id="receiptOrderId"></span></p>
-                                    <p>Grand Total: <span id="receiptGrandTotal"></span></p>
-                                </div>
-                     </div>
-                                <div class="text-center invoice-bar">
-                                    {{-- <p>**VAT against this challan is payable through central registration. Thank you for your business!</p> --}}
-                                    <a href="javascript:void(0);">
-                                        <img src="https://dreamspos.dreamstechnologies.com/html/template/assets/img/barcode/barcode-03.jpg" alt="Barcode">
-                                    </a>
-                                    {{-- <p>Sale 31</p> --}}
-                                    <p>Thank You For Shopping With Us. Please Come Again</p>
-
-                                    <button id="printSlip" class="btn btn-primary">Print Receipt</button>
-                                </div>
-
-
-                </div>
-            </div>
-        </div>
-    </div>
-    <!-- /Print Receipt -->
-
-
-
-     <!-- Print Receipt -->
-
-    <!-- /Print Receipt -->
-
-
-    <script>
-        // Set the URL for the payments.store route in a JavaScript variable
-        const paymentStoreUrl = '{{ route('orders.saveorders') }}';
-        const productSearchQuery = '{{ route('products.search') }}';
-
-        // document.addEventListener('click', () => {
-        //     document.getElementById('searchInput').focus();
-        // });
-
-
-
-        document.addEventListener('DOMContentLoaded', function() {
-                const searchInput = document.getElementById('searchInput');
-                const productTableContainer = document.getElementById('productTableContainer');
-                const selectAllCheckbox = document.getElementById('selectAllCheckbox');
-                const productCheckboxes = document.querySelectorAll('.product-checkbox');
-
-                // Function to hide table
-                function hideTable() {
-                    productTableContainer.classList.remove('show');
-                    productTableContainer.classList.add('hide');
-
-                    setTimeout(() => {
-                        productTableContainer.classList.add('hidden');
-                    }, 500);
-                }
-
-                // Function to focus and select input
-                function focusAndSelectInput() {
-                    searchInput.focus();
-                    searchInput.select();
-                }
-
-                // Ensure table is hidden on page load
-                hideTable();
-
-                // Toggle table visibility based on input
-                searchInput.addEventListener('input', function() {
-                    if (this.value.trim().length > 0) {
-                        // Show table only when there are characters
-                        productTableContainer.classList.remove('hidden', 'hide');
-                        productTableContainer.classList.add('show');
-                    } else {
-                        // Hide table when input is empty
-                        hideTable();
-                    }
-                });
-
-                // Handle Enter key press to clear input and hide table
-                searchInput.addEventListener('keydown', function(e) {
-                    if (e.key === 'Enter') {
-                        this.value = '';
-                        hideTable();
-                        e.preventDefault();
-                    }
-                });
-
-                // Select all checkboxes
-                selectAllCheckbox.addEventListener('change', function() {
-                    productCheckboxes.forEach(checkbox => {
-                        checkbox.checked = this.checked;
-                    });
-
-                    // Clear input and hide table immediately
-                    searchInput.value = '';
-                    hideTable();
-                    focusAndSelectInput();
-                });
-
-                // Individual product checkbox event
-                productCheckboxes.forEach(checkbox => {
-                    checkbox.addEventListener('change', function() {
-                        // Clear input and hide table immediately when checkbox is checked
-                        if (this.checked) {
-                            searchInput.value = '';
-                            hideTable();
-                            focusAndSelectInput();
-                        }
-                    });
-                });
-
-                // Prevent table from hiding when interacting with it
-                productTableContainer.addEventListener('click', function(e) {
-                    e.stopPropagation();
-                });
-    });
-
-
-
-
-            document.addEventListener('DOMContentLoaded', () => {
-                    // Select the table element
-                    const table = document.getElementById('kt_ecommerce_edit_order_product_table-ajax');
-                    const filterSearch = document.querySelector('[data-kt_ecommerce_edit_order_product_table-ajax-filter="search"]');
-                    const productTableContainer = document.getElementById('productTableContainer');
-
-                    // Initialize DataTable
-                    const datatable = $(table).DataTable({
-                        info: false,
-                        order: [],
-                        pageLength: 10,
-                        columnDefs: [
-                            { orderable: false, targets: 0 }, // Disable ordering on column 0 (checkbox)
-                            { orderable: false, targets: 5 }, // Disable ordering on column 7 (actions)
-                        ],
-                    });
-
-                    // Add event listener to search input
-                    filterSearch.addEventListener('input', (e) => {
-                        const query = e.target.value.trim();
-
-                        if (query.length > 0) {
-                            // Show the table container
-                            productTableContainer.classList.remove('hidden');
-
-                            // Filter the table using the search query
-                            datatable.search(query).draw();
-                        } else {
-                            // Hide the table container when input is empty
-                            productTableContainer.classList.add('hidden');
-                        }
-                    });
-    });
-
-    </script>
 @endsection
+
+@push('scripts')
+<script>
+(function () {
+    var sym = Lola.currency, tax = {{ (float) \App\Support\Store::taxRate() }};
+    var cart = {};
+    var fmt = function (v) { return sym + Number(v).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); };
+    var $ = function (id) { return document.getElementById(id); };
+
+    function filter() {
+        var q = $('posSearch').value.toLowerCase().trim(), c = $('posCat').value;
+        document.querySelectorAll('.pos-item').forEach(function (b) {
+            var ok = (!q || b.dataset.search.indexOf(q) > -1) && (!c || b.dataset.cats.indexOf(',' + c + ',') > -1);
+            b.style.display = ok ? '' : 'none';
+        });
+    }
+    $('posSearch').addEventListener('input', filter);
+    $('posCat').addEventListener('change', filter);
+    $('posSearch').addEventListener('keydown', function (e) {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        var visible = Array.from(document.querySelectorAll('.pos-item')).filter(function (b) { return b.style.display !== 'none'; });
+        if (visible.length === 1) { add(visible[0]); this.value = ''; filter(); }
+    });
+
+    function add(btn) {
+        var id = btn.dataset.id, stock = +btn.dataset.stock;
+        var line = cart[id] || { id: id, name: btn.dataset.name, price: +btn.dataset.price, stock: stock, qty: 0 };
+        if (line.qty >= stock) { Lola.toast('warning', 'Only ' + stock + ' in stock'); return; }
+        line.qty++; cart[id] = line; render();
+    }
+    document.querySelectorAll('.pos-item').forEach(function (b) { b.addEventListener('click', function () { add(b); }); });
+
+    function render() {
+        var box = $('posCart'), ids = Object.keys(cart), sub = 0;
+        box.innerHTML = ids.length ? '' : '<p class="text-muted small text-center my-4">Tap a product to add it.</p>';
+        ids.forEach(function (id) {
+            var l = cart[id]; sub += l.price * l.qty;
+            var row = document.createElement('div'); row.className = 'pos-line';
+            row.innerHTML = '<div class="flex-grow-1 min-w-0"><div class="fw-medium text-truncate small"></div><div class="text-muted small">' + fmt(l.price) + '</div></div>' +
+                '<input type="number" min="1" max="' + l.stock + '" class="form-control form-control-sm qty" value="' + l.qty + '">' +
+                '<span class="money small fw-semibold" style="min-width:80px;text-align:right">' + fmt(l.price * l.qty) + '</span>' +
+                '<button class="btn btn-sm btn-ghost-danger px-2" aria-label="Remove"><i class="ri-close-line"></i></button>';
+            row.querySelector('.fw-medium').textContent = l.name;
+            row.querySelector('input').addEventListener('change', function () {
+                var v = Math.max(1, Math.min(l.stock, parseInt(this.value, 10) || 1)); l.qty = v; render();
+            });
+            row.querySelector('button').addEventListener('click', function () { delete cart[id]; render(); });
+            box.appendChild(row);
+        });
+        var disc = Math.min(Math.max(parseFloat($('posDiscount').value) || 0, 0), sub);
+        var t = Math.round((sub - disc) * tax) / 100;
+        $('posSub').textContent = fmt(sub);
+        if ($('posTax')) $('posTax').textContent = fmt(t);
+        $('posTotal').textContent = fmt(sub - disc + t);
+        $('posCharge').disabled = !ids.length;
+    }
+    $('posDiscount').addEventListener('input', render);
+    $('posClear').addEventListener('click', function () { cart = {}; render(); });
+
+    $('posCharge').addEventListener('click', function () {
+        var btn = this;
+        Lola.confirm({ title: 'Complete sale for ' + $('posTotal').textContent + '?', icon: 'question', confirmButtonColor: '#16a34a', confirmButtonText: 'Complete sale' }).then(function (ok) {
+            if (!ok) return;
+            btn.disabled = true;
+            Lola.request('{{ route('pos.store') }}', 'POST', {
+                items: Object.values(cart).map(function (l) { return { product_id: l.id, quantity: l.qty }; }),
+                name: $('posName').value, phone: $('posPhone').value,
+                channel: document.querySelector('input[name=posChannel]:checked').value,
+                discount: parseFloat($('posDiscount').value) || 0
+            }).then(function (d) {
+                Swal.fire({ icon: 'success', title: 'Sale recorded', text: d.message, showCancelButton: true, confirmButtonText: 'Print receipt', cancelButtonText: 'New sale' })
+                    .then(function (r) { if (r.isConfirmed) window.open(d.receipt_url, '_blank'); location.reload(); });
+            }).catch(function (e) { btn.disabled = false; Lola.toast('error', e.message); });
+        });
+    });
+})();
+</script>
+@endpush
